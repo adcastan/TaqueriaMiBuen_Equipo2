@@ -82,6 +82,7 @@ public class Convertidor {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("idCategoria", categoria.getIdCategoria());
         m.put("nombre", categoria.getNombre());
+        m.put("orden", categoria.getOrden());
         List<Map<String, Object>> lista = new ArrayList<>();
         for (Producto p : productos) {
             lista.add(producto(p));
@@ -90,27 +91,56 @@ public class Convertidor {
         return m;
     }
 
+    // Categoria sin productos (para listados y formularios de CU-01)
+    public static Map<String, Object> categoriaResumen(Categoria categoria) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("idCategoria", categoria.getIdCategoria());
+        m.put("nombre", categoria.getNombre());
+        m.put("orden", categoria.getOrden());
+        return m;
+    }
+
+    // Ingrediente extra (para CU-01)
+    public static Map<String, Object> extra(IngredienteExtra extra) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("idExtra", extra.getIdExtra());
+        m.put("nombre", extra.getNombre());
+        m.put("precio", extra.getPrecio());
+        return m;
+    }
+
     // Producto con precio, si esta disponible y sus extras
     public static Map<String, Object> producto(Producto producto) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("idProducto", producto.getIdProducto());
+        m.put("idCategoria", producto.getCategoria() == null ? null : producto.getCategoria().getIdCategoria());
+        m.put("categoria", producto.getCategoria() == null ? "" : producto.getCategoria().getNombre());
         m.put("nombre", producto.getNombre());
         m.put("descripcion", producto.getDescripcion());
         m.put("precio", producto.getPrecio());
         // Precio para DiDi/Uber; si no tiene se usa el normal
         m.put("precioApps", producto.getPrecioApps() == null ? producto.getPrecio() : producto.getPrecioApps());
+        // Precio de apps tal cual se capturo (puede ser null si usa el precio normal)
+        m.put("precioAppsCapturado", producto.getPrecioApps());
         // PIEZA o KILO: con KILO la pantalla deja capturar 0.25, 0.5, etc.
         m.put("unidadVenta", producto.getUnidadVenta().name());
         m.put("pasaPorParrilla", producto.isPasaPorParrilla());
         m.put("disponible", producto.sePuedePedir());
+        m.put("disponiblePropia", producto.isDisponible());
+        m.put("esPaquete", producto.esPaquete());
         m.put("piezas", piezasDePaquete(producto, false));
+        List<Map<String, Object>> componentes = new ArrayList<>();
+        for (PaqueteComponente pieza : producto.getComponentes()) {
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("idProducto", pieza.getComponente().getIdProducto());
+            c.put("nombre", pieza.getComponente().getNombre());
+            c.put("cantidad", pieza.getCantidad());
+            componentes.add(c);
+        }
+        m.put("componentes", componentes);
         List<Map<String, Object>> extras = new ArrayList<>();
         for (IngredienteExtra extra : producto.getExtras()) {
-            Map<String, Object> e = new LinkedHashMap<>();
-            e.put("idExtra", extra.getIdExtra());
-            e.put("nombre", extra.getNombre());
-            e.put("precio", extra.getPrecio());
-            extras.add(e);
+            extras.add(extra(extra));
         }
         m.put("extras", extras);
         return m;
