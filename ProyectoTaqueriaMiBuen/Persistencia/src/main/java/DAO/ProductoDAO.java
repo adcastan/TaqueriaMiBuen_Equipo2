@@ -1,11 +1,13 @@
 package DAO;
 
 import Conexion.JPAUtil;
+import Entidades.PaqueteComponente;
 import Entidades.Producto;
 import IAccesoDatos.IProductoDAO;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Acceso a datos de los productos del menu.
@@ -179,6 +181,73 @@ public class ProductoDAO implements IProductoDAO {
                 em.getTransaction().rollback();
             }
             throw new RuntimeException("No se pudo cambiar la disponibilidad: " + e.getMessage(), e);
+        } finally {
+            em.close();
+        }
+    }
+
+    // Baja logica: oculta el producto del menu sin borrarlo para cuidar pedidos viejos
+    @Override
+    public void darDeBaja(int idProducto) {
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            em.getTransaction().begin();
+            Producto producto = em.find(Producto.class, idProducto);
+            if (producto != null) {
+                producto.setActivo(false);
+                producto.setDisponible(false);
+            }
+            em.getTransaction().commit();
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("No se pudo dar de baja el producto: " + e.getMessage(), e);
+        } finally {
+            em.close();
+        }
+    }
+
+    // Reemplaza las piezas de un paquete en paquete_componente
+    @Override
+    public void guardarComponentes(int idPaquete, Map<Integer, Integer> componentesPorId) {
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            em.getTransaction().begin();
+            em.createQuery("DELETE FROM PaqueteComponente pc WHERE pc.paquete.idProducto = :id")
+                    .setParameter("id", idPaquete)
+                    .executeUpdate();
+            if (componentesPorId != null && !componentesPorId.isEmpty()) {
+                Producto paquete = em.find(Producto.class, idPaquete);
+                for (Map.Entry<Integer, Integer> entrada : componentesPorId.entrySet()) {
+                    Producto comp = em.find(Producto.class, entrada.getKey());
+                    if (comp != null && entrada.getValue() != null && entrada.getValue() > 0) {
+                        em.persist(new PaqueteComponente(paquete, comp, entrada.getValue()));
+                    }
+                }
+            }
+            em.getTransaction().commit();
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("No se pudieron guardar las piezas del paquete: " + e.getMessage(), e);
+        } finally {
+            em.close();
+        }
+    }
+
+    // Paquetes activos que usan este producto como una de sus piezas
+    @Override
+    public List<Producto> buscarPaquetesActivosConComponente(int idComponente) {
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            return em.createQuery(
+                    "SELECT DISTINCT pc.paquete FROM PaqueteComponente pc "
+                    + "WHERE pc.componente.idProducto = :id AND pc.paquete.activo = true",
+                    Producto.class)
+                    .setParameter("id", idComponente)
+                    .getResultList();
         } finally {
             em.close();
         }
