@@ -40,6 +40,9 @@ public interface IMenuService {
     // Marca un producto como disponible o agotado.
     public void cambiarDisponibilidad(int idProducto, boolean disponible);
 
+    // Da de baja logica un producto del menu (CU-01 Administrar Menu).
+    public void eliminarProducto(int idProducto);
+
     // Registra un ingrediente extra que se puede agregar a los productos.
     public IngredienteExtra registrarExtra(String nombre, BigDecimal precio);
 
