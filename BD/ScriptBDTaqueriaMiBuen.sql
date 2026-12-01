@@ -415,24 +415,45 @@ INSERT INTO configuracion (clave, valor) VALUES ('LIMITE_DESCUENTO_PCT', '10');
 -- La comision real de cada app esta por confirmar con el cliente
 INSERT INTO plataforma (clave, nombre, comision_pct) VALUES
   ('DIDI_FOOD', 'DiDi Food', 0), ('UBER_EATS', 'Uber Eats', 0);
--- Las 4 categorias que pide el caso de uso (Tacos, Quesadillas, Especialidades y Bebidas)
-INSERT INTO categoria (nombre, orden) VALUES ('Tacos',1),('Quesadillas',2),('Especialidades',3),('Bebidas',4);
--- Precios de ejemplo tomados de los mockups; el dueno captura los reales
+-- Categorias oficiales del menu de Taqueria Mi Buen
+INSERT INTO categoria (nombre, orden) VALUES
+  ('Tacos',1),('Quesadillas',2),('Especialidades',3),('Complementos',4),('Bebidas',5);
+-- Menu oficial del cliente (precios vigentes en local; precio_apps queda NULL hasta confirmar comision)
 INSERT INTO producto (id_categoria, nombre, descripcion, precio, precio_apps, unidad_venta, pasa_por_parrilla) VALUES
-  (1,'Taco de asada','Carne al carbón',45.00,52.00,'PIEZA',TRUE),
-  (1,'Asada doble carne','Doble porción de carne',75.00,86.00,'PIEZA',TRUE),
-  (2,'Quesadilla asada','Queso Oaxaca y carne asada',90.00,104.00,'PIEZA',TRUE),
-  (3,'Lirio','Especialidad de la casa',115.00,132.00,'PIEZA',TRUE),
-  (3,'Carne asada por kilo','Para llevar, con tortillas y salsas',420.00,NULL,'KILO',TRUE),
-  (4,'Coca-Cola vidrio 355 ml','Bien fría',35.00,40.00,'PIEZA',FALSE),
-  (3,'Orden de guacamole','Lo prepara cocina',40.00,46.00,'PIEZA',FALSE),
-  (3,'Paquete 3 tacos y refresco','3 tacos de asada y una Coca-Cola',150.00,172.00,'PIEZA',TRUE);
-INSERT INTO paquete_componente (id_paquete, id_componente, cantidad) VALUES (8,1,3),(8,6,1);
+  (1,'Taco de asada','Carne asada al carbon',40.00,NULL,'PIEZA',TRUE),
+  (1,'Taco de tripa','Tripa dorada al gusto',45.00,NULL,'PIEZA',TRUE),
+  (2,'Quesadilla de asada','Queso y carne asada',100.00,NULL,'PIEZA',TRUE),
+  (2,'Quesadilla de tripa','Queso y tripa',105.00,NULL,'PIEZA',TRUE),
+  (2,'Quesadilla doble de asada','Doble porcion con queso y carne asada',165.00,NULL,'PIEZA',TRUE),
+  (2,'Quesadilla doble de tripa','Doble porcion con queso y tripa',175.00,NULL,'PIEZA',TRUE),
+  (3,'Torito de asada','Chile guero relleno de queso y carne asada',110.00,NULL,'PIEZA',TRUE),
+  (3,'Torito de tripa','Chile guero relleno de queso y tripa',115.00,NULL,'PIEZA',TRUE),
+  (3,'Toro doble de asada','Toro doble con carne asada',120.00,NULL,'PIEZA',TRUE),
+  (3,'Toro doble de tripa','Toro doble con tripa',125.00,NULL,'PIEZA',TRUE),
+  (3,'Lorenza de asada','Tostada con queso gratinado y carne asada',65.00,NULL,'PIEZA',TRUE),
+  (3,'Lorenza de tripa','Tostada con queso gratinado y tripa',70.00,NULL,'PIEZA',TRUE),
+  (3,'Gordita de asada','Gordita rellena de carne asada',90.00,NULL,'PIEZA',TRUE),
+  (3,'Gordita de tripa','Gordita rellena de tripa',95.00,NULL,'PIEZA',TRUE),
+  (4,'Frijol chico','Orden chica de frijoles',10.00,NULL,'PIEZA',FALSE),
+  (4,'Frijol 1/2 litro','Medio litro de frijoles',20.00,NULL,'PIEZA',FALSE),
+  (4,'Frijol 1 litro','Un litro de frijoles',30.00,NULL,'PIEZA',FALSE),
+  (5,'Coca-Cola chica','Presentacion chica',25.00,NULL,'PIEZA',FALSE),
+  (5,'Coca-Cola vidrio','Refresco en botella de vidrio',25.00,NULL,'PIEZA',FALSE),
+  (5,'Coca-Cola 600 ml','Botella 600 ml',30.00,NULL,'PIEZA',FALSE),
+  (5,'Agua de Jamaica chica','Vaso chico de agua de jamaica',20.00,NULL,'PIEZA',FALSE),
+  (5,'Agua de Jamaica 1/2 litro','Medio litro de agua de jamaica',25.00,NULL,'PIEZA',FALSE),
+  (5,'Agua de Jamaica 1 litro','Un litro de agua de jamaica',40.00,NULL,'PIEZA',FALSE),
+  (5,'Agua de Cebada chica','Vaso chico de agua de cebada',20.00,NULL,'PIEZA',FALSE),
+  (5,'Agua de Cebada 1/2 litro','Medio litro de agua de cebada',25.00,NULL,'PIEZA',FALSE),
+  (5,'Agua de Cebada 1 litro','Un litro de agua de cebada',40.00,NULL,'PIEZA',FALSE);
 INSERT INTO ingrediente_extra (nombre, precio) VALUES
   ('Tortilla de harina',5.00),('Queso extra',15.00),('Carne extra',30.00),('Aguacate',12.00),
   ('Sin cebolla',0),('Sin salsa',0),('Salsa aparte',0);
-INSERT INTO producto_extra (id_producto, id_extra) VALUES
-  (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(2,1),(2,2),(2,4),(2,5),(2,6),(3,2),(3,3),(3,7),(4,2);
+INSERT INTO producto_extra (id_producto, id_extra)
+  SELECT p.id_producto, e.id_extra
+  FROM producto p
+  JOIN ingrediente_extra e ON e.id_extra IN (2,4,5,6,7)
+  WHERE p.pasa_por_parrilla = TRUE;
 INSERT INTO proveedor (nombre, telefono, que_surte) VALUES
   ('Carnes del Valle','6441110001','Carne de res'),('Tortillería La Esperanza','6441110002','Tortillas'),
   ('Distribuidora de refrescos','6441110003','Refrescos');
