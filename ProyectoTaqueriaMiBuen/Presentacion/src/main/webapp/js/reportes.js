@@ -412,12 +412,110 @@ async function verPedido(idPedido, folio) {
 
 function imprimirReporte() {
     if (!reporte) return;
+    const r = reporte;
     const ahora = new Date();
     const hora = String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0');
-    document.getElementById('encabezadoImpresion').innerHTML = '<h1>Taquería Mi Buen</h1>'
-            + '<p>Reporte de ventas del ' + fechaCorta(reporte.fechaInicio) + ' al ' + fechaCorta(reporte.fechaFin) + '</p>'
-            + '<p>Generado el ' + fechaCorta(textoFecha(ahora)) + ' a las ' + hora
-            + ' por ' + escapar(document.body.dataset.usuario) + '</p>';
+    const promedio = r.pedidosCobrados > 0 ? Number(r.totalVendido) / r.pedidosCobrados : 0;
+    const comparar = r.totalAnterior != null;
+    const nombreOrigen = {
+        TODOS: 'Todas las ventas',
+        COMEDOR: 'Solo comedor (mesas)',
+        LLEVAR: 'Solo para llevar / WhatsApp',
+        APPS: 'Solo plataformas (DiDi / Uber)'
+    }[r.origen || 'TODOS'] || 'Todas las ventas';
+    const tituloAgr = {DIA: 'Día', SEMANA: 'Semana', MES: 'Mes'}[r.agrupar] || 'Periodo';
+    const totalNum = Number(r.totalVendido || 0);
+
+    // Frases de resumen ejecutivo
+    const notas = [];
+    notas.push('Total cobrado del ' + fechaCorta(r.fechaInicio) + ' al ' + fechaCorta(r.fechaFin) + ': '
+            + dinero(r.totalVendido) + ' en ' + r.pedidosCobrados + ' pedidos (promedio de ' + dinero(promedio) + ' por cuenta).');
+    if (comparar) {
+        const diff = totalNum - Number(r.totalAnterior);
+        const ant = Number(r.totalAnterior);
+        const pct = ant > 0 ? ' (' + (diff >= 0 ? '+' : '-') + (Math.abs(diff) / ant * 100).toFixed(1) + '%)' : '';
+        notas.push('Comparación contra ' + fechaCorta(r.inicioAnterior) + ' al ' + fechaCorta(r.finAnterior)
+                + ' (' + dinero(ant) + '): ' + (diff >= 0 ? 'incremento de ' : 'disminución de ') + dinero(Math.abs(diff)) + pct + '.');
+    }
+    if (r.periodos && r.periodos.length > 1) {
+        const mejor = encontrarMejorPeriodo(r.periodos);
+        if (mejor && Number(mejor.total) > 0) {
+            notas.push('Mejor ' + tituloAgr.toLowerCase() + ' del periodo: ' + mejor.etiqueta
+                    + ' con ' + dinero(mejor.total) + ' (' + mejor.pedidos + ' pedidos).');
+        }
+    }
+    if (r.productos && r.productos.length > 0) {
+        const top = r.productos[0];
+        notas.push('Producto con mayor venta: ' + top.nombre + ' (' + cantidadTexto(top) + ' · ' + dinero(top.importe) + ').');
+    }
+
+    // Tabla de desglose por periodo
+    const filasPeriodos = (r.periodos || []).map(p =>
+            '<tr><td>' + escapar(p.etiqueta) + '</td><td class="num">' + p.pedidos + '</td>'
+            + (comparar ? '<td class="num">' + dinero(p.totalAnterior) + '</td>' : '')
+            + '<td class="num"><strong>' + dinero(p.total) + '</strong></td></tr>'
+    ).join('');
+
+    // Tabla de productos mas vendidos
+    const filasProductos = (r.productos || []).map((p, i) => {
+        const imp = Number(p.importe || 0);
+        const pct = totalNum > 0 ? (imp / totalNum * 100).toFixed(1) + '%' : '0%';
+        return '<tr><td class="num">' + (i + 1) + '</td><td>' + escapar(p.nombre) + '</td>'
+                + '<td class="num">' + cantidadTexto(p) + '</td><td class="num">' + pct + '</td>'
+                + '<td class="num"><strong>' + dinero(imp) + '</strong></td></tr>';
+    }).join('') || '<tr><td colspan="5">Sin productos vendidos en el periodo.</td></tr>';
+
+    // Tabla de ventas por canal
+    let bloqueCanales = '';
+    if (r.porOrigen && r.porOrigen.length > 0) {
+        const filasOrigen = r.porOrigen.map(o => {
+            const imp = Number(o.total || 0);
+            const pct = totalNum > 0 ? (imp / totalNum * 100).toFixed(1) + '%' : '0%';
+            return '<tr><td>' + escapar(o.nombre) + '</td><td class="num">' + o.pedidos + '</td>'
+                    + '<td class="num">' + pct + '</td><td class="num"><strong>' + dinero(imp) + '</strong></td></tr>';
+        }).join('');
+        bloqueCanales = '<h3>Desglose por tipo de venta</h3>'
+                + '<table class="tabla-oficial"><thead><tr><th>Tipo de venta</th><th class="num">Pedidos</th><th class="num">%</th><th class="num">Total</th></tr></thead>'
+                + '<tbody>' + filasOrigen + '</tbody></table>';
+    }
+
+    document.getElementById('documentoImpresion').innerHTML =
+            '<header class="doc-membrete">'
+            + '  <div class="doc-marca">'
+            + '    <img src="assets/logo-mi-buen.png" alt="Taquería Mi Buen" width="54" height="54">'
+            + '    <div><h1>TAQUERÍA MI BUEN</h1><p>Col. Campanario · Ciudad Obregón, Sonora</p></div>'
+            + '  </div>'
+            + '  <div class="doc-meta">'
+            + '    <strong>REPORTE OFICIAL DE VENTAS</strong>'
+            + '    <span>Periodo: ' + fechaCorta(r.fechaInicio) + ' al ' + fechaCorta(r.fechaFin) + '</span>'
+            + '    <span>Filtro: ' + escapar(nombreOrigen) + '</span>'
+            + '    <span>Emitido: ' + fechaCorta(textoFecha(ahora)) + ' ' + hora + ' · Por: ' + escapar(document.body.dataset.usuario) + '</span>'
+            + '  </div>'
+            + '</header>'
+            + '<table class="tabla-kpi-oficial"><tr>'
+            + '  <td><span>Total vendido</span><strong>' + dinero(r.totalVendido) + '</strong></td>'
+            + '  <td><span>Pedidos cobrados</span><strong>' + r.pedidosCobrados + '</strong></td>'
+            + '  <td><span>Promedio por pedido</span><strong>' + dinero(promedio) + '</strong></td>'
+            + (comparar ? '<td><span>Periodo anterior</span><strong>' + dinero(r.totalAnterior) + '</strong></td>' : '')
+            + '</tr></table>'
+            + '<div class="doc-resumen"><h3>Resumen ejecutivo</h3><ul>' + notas.map(n => '<li>' + escapar(n) + '</li>').join('') + '</ul></div>'
+            + '<h3>Desglose por ' + tituloAgr.toLowerCase() + '</h3>'
+            + '<table class="tabla-oficial"><thead><tr><th>' + tituloAgr + '</th><th class="num">Pedidos</th>'
+            + (comparar ? '<th class="num">Anterior</th>' : '')
+            + '<th class="num">Total vendido</th></tr></thead>'
+            + '<tbody>' + filasPeriodos + '</tbody>'
+            + '<tfoot><tr><td><strong>TOTAL DEL PERIODO</strong></td><td class="num"><strong>' + r.pedidosCobrados + '</strong></td>'
+            + (comparar ? '<td class="num"><strong>' + dinero(r.totalAnterior) + '</strong></td>' : '')
+            + '<td class="num"><strong>' + dinero(r.totalVendido) + '</strong></td></tr></tfoot></table>'
+            + '<h3>Productos más vendidos</h3>'
+            + '<table class="tabla-oficial"><thead><tr><th class="num">#</th><th>Producto</th><th class="num">Cantidad</th><th class="num">%</th><th class="num">Importe</th></tr></thead>'
+            + '<tbody>' + filasProductos + '</tbody></table>'
+            + bloqueCanales
+            + '<footer class="doc-pie">'
+            + '  <div class="doc-firma"><span>____________________________________</span><small>Nombre y firma del responsable</small></div>'
+            + '  <small>Documento generado por Sistema de Gestión Taquería Mi Buen</small>'
+            + '</footer>';
+
     window.print();
 }
 

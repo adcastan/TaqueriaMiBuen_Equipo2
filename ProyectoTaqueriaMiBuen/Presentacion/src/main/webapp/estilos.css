@@ -2113,33 +2113,226 @@ button.renglon-reporte {
         grid-template-columns: 1fr;
     }
 }
-/* Al imprimir solo sale el reporte con su encabezado */
+/* ---------- Formatos oficiales de impresion (ocultos en pantalla) ---------- */
+.documento-impresion, .ticket-impresion {
+    display: none;
+}
+
+/* Al imprimir se oculta toda la interfaz web y sale el documento oficial (reporte o ticket) */
 @media print {
-    .app-header, .footer, .page-title, .filtro-reporte, .leyenda, #toast, #modal-root {
+    @page {
+        margin: 14mm;
+    }
+    body {
+        background: #fff !important;
+        color: #000 !important;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+    .app-header, .footer, #toast, #modal-root {
         display: none !important;
     }
-    .encabezado-impresion {
-        display: block;
-        margin-bottom: 16px;
-    }
-    .encabezado-impresion h1 {
-        font-size: 22px;
-    }
     .workspace {
-        padding: 0;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
     }
-    .reporte {
-        grid-template-columns: 1fr;
+    body.con-impresion-oficial #main > :not(.documento-impresion):not(.ticket-impresion) {
+        display: none !important;
     }
-    .tarjetas-reporte {
-        grid-template-columns: repeat(3, 1fr);
+
+    /* ----- Reporte Oficial de Ventas (formato carta B&N) ----- */
+    .documento-impresion {
+        display: block !important;
+        color: #000;
+        font-size: 10.5pt;
+        line-height: 1.4;
     }
-    .card {
-        box-shadow: none;
-        break-inside: avoid;
+    .doc-membrete {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #000;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
     }
-    .barra, .cuadro {
+    .doc-marca {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .doc-marca h1 {
+        font-size: 16pt;
+        margin: 0;
+        letter-spacing: .03em;
+    }
+    .doc-marca p {
+        font-size: 9pt;
+        color: #333;
+        margin: 2px 0 0;
+    }
+    .doc-meta {
+        text-align: right;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 9pt;
+    }
+    .doc-meta strong {
+        font-size: 11pt;
+    }
+    .tabla-kpi-oficial {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 14px;
+    }
+    .tabla-kpi-oficial td {
+        border: 1px solid #000;
+        padding: 8px 10px;
+        text-align: center;
+    }
+    .tabla-kpi-oficial span {
+        display: block;
+        font-size: 8.5pt;
+        text-transform: uppercase;
+        color: #333;
+    }
+    .tabla-kpi-oficial strong {
+        display: block;
+        font-size: 14pt;
+        margin-top: 2px;
+    }
+    .doc-resumen {
+        border: 1px solid #555;
+        padding: 8px 12px;
+        margin-bottom: 14px;
+    }
+    .documento-impresion h3 {
+        font-size: 11pt;
+        text-transform: uppercase;
+        margin: 12px 0 6px;
+        border-bottom: 1px solid #888;
+        padding-bottom: 2px;
+    }
+    .doc-resumen h3 {
+        margin-top: 0;
+        border-bottom: 0;
+    }
+    .doc-resumen ul {
+        margin: 4px 0 0;
+        padding-left: 18px;
+    }
+    .doc-resumen li {
+        margin-bottom: 3px;
+    }
+    .tabla-oficial {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 12px;
+        font-size: 9.5pt;
+    }
+    .tabla-oficial th, .tabla-oficial td {
+        border: 1px solid #444;
+        padding: 5px 8px;
+        text-align: left;
+    }
+    .tabla-oficial thead th {
+        background: #E8E8E8 !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+        font-weight: 700;
+    }
+    .tabla-oficial tfoot td {
+        background: #F4F4F4 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .tabla-oficial .num {
+        text-align: right;
+        white-space: nowrap;
+    }
+    .doc-pie {
+        margin-top: 24px;
+        padding-top: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        font-size: 8.5pt;
+        color: #333;
+        break-inside: avoid;
+    }
+    .doc-firma {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+    }
+
+    /* ----- Ticket Oficial de Pago (formato termico 80 mm) ----- */
+    .ticket-impresion {
+        display: block !important;
+        width: 78mm;
+        margin: 0 auto;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 9.5pt;
+        color: #000;
+        line-height: 1.35;
+    }
+    .tk-cabeza {
+        text-align: center;
+        margin-bottom: 6px;
+    }
+    .tk-cabeza img {
+        display: block;
+        margin: 0 auto 4px;
+    }
+    .tk-cabeza h2 {
+        font-size: 12pt;
+        margin: 0;
+    }
+    .tk-cabeza p {
+        font-size: 8.5pt;
+        margin: 2px 0 0;
+    }
+    .tk-sub {
+        font-weight: 700;
+        margin-top: 4px !important;
+    }
+    .tk-sep {
+        border-top: 1px dashed #000;
+        margin: 6px 0;
+    }
+    .tk-meta div, .tk-totales div {
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .tk-tabla {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9pt;
+    }
+    .tk-tabla th, .tk-tabla td {
+        padding: 2px 0;
+        text-align: left;
+    }
+    .tk-tabla .num {
+        text-align: right;
+        white-space: nowrap;
+    }
+    .tk-total-mayor {
+        font-size: 11.5pt;
+        font-weight: 700;
+        margin-bottom: 3px;
+    }
+    .tk-pie {
+        text-align: center;
+        margin-top: 6px;
+    }
+    .tk-pie p {
+        font-weight: 700;
+        margin: 0 0 2px;
+    }
+    .tk-pie small {
+        font-size: 8pt;
     }
 }

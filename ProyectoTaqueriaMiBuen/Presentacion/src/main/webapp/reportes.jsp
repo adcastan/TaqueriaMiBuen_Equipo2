@@ -14,13 +14,14 @@ Disenado para un dueno o administrador sin experiencia tecnica:
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Reporte de ventas - Mi Buen</title>
         <link rel="icon" href="assets/logo-mi-buen.png" type="image/png">
-        <link rel="stylesheet" href="estilos.css?v=4">
+        <link rel="stylesheet" href="estilos.css?v=5">
     </head>
-    <body data-usuario="${sessionScope.usuario.nombre}">
+    <body data-usuario="${sessionScope.usuario.nombre}" class="con-impresion-oficial">
         <%@include file="WEB-INF/partes/encabezado.jspf" %>
 
         <main class="workspace" id="main">
-            <div class="encabezado-impresion" id="encabezadoImpresion"></div>
+            <%-- Formato oficial dedicado solo para imprimir / guardar como PDF --%>
+            <section class="documento-impresion" id="documentoImpresion" aria-label="Reporte oficial para impresión"></section>
 
             <div class="page-title compacto-titulo">
                 <div class="title-copy">
@@ -89,6 +90,6 @@ Disenado para un dueno o administrador sin experiencia tecnica:
 
         <%@include file="WEB-INF/partes/pie.jspf" %>
         <script src="js/comun.js"></script>
-        <script src="js/reportes.js?v=4"></script>
+        <script src="js/reportes.js?v=5"></script>
     </body>
 </html>

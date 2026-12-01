@@ -207,15 +207,56 @@ async function cobrarPedido() {
 // Despues de cobrar muestra el ticket con lo pagado y el cambio
 function mostrarTicketPago(resultado) {
     const p = pedidoCobro;
+    const fechaHora = new Date().toLocaleString('es-MX');
+    const cajero = document.body.dataset.usuario || 'Caja';
     // Lo cancelado no se cobra, asi que tampoco sale en el ticket
-    const lineas = cobrables(p).map(lineaTicket).join('');
+    const items = cobrables(p);
+    const lineas = items.map(lineaTicket).join('');
     const envio = p.costoEnvio
             ? '<div class="receipt-line"><span>Envio</span><span>' + dinero(p.costoEnvio) + '</span></div>' : '';
     // En el ticket se dice "Pago en app" en lugar de "Pago con plataforma"
     const textoMetodo = resultado.metodo === 'PLATAFORMA' ? 'Pago en app' : 'Pago con ' + resultado.metodo.toLowerCase();
+
+    // Arma el formato oficial de ticket termico (80 mm) separado de la interfaz web
+    const filasTicket = items.map(d => {
+        const cant = Number(d.cantidad);
+        const nombre = escapar(d.producto) + (d.cortesia ? ' (CORTESIA)' : '');
+        return '<tr><td>' + cant + '</td><td>' + nombre + '</td><td class="num">' + dinero(d.importe) + '</td></tr>';
+    }).join('');
+    const filaEnvio = p.costoEnvio
+            ? '<tr><td>1</td><td>Costo de envío</td><td class="num">' + dinero(p.costoEnvio) + '</td></tr>' : '';
+    const contTicket = document.getElementById('ticketImpresion');
+    if (contTicket) {
+        contTicket.innerHTML =
+                '<div class="tk-cabeza">'
+                + '  <img src="assets/logo-mi-buen.png" alt="Taquería Mi Buen" width="48" height="48">'
+                + '  <h2>TAQUERÍA MI BUEN</h2>'
+                + '  <p>Col. Campanario · Cd. Obregón, Son.</p>'
+                + '  <p class="tk-sub">COMPROBANTE DE CONSUMO</p>'
+                + '</div>'
+                + '<div class="tk-sep"></div>'
+                + '<div class="tk-meta">'
+                + '  <div><span>Folio:</span><strong>' + escapar(resultado.folio) + '</strong></div>'
+                + '  <div><span>Fecha:</span><span>' + escapar(fechaHora) + '</span></div>'
+                + '  <div><span>Pedido:</span><span>' + escapar(p.destino) + '</span></div>'
+                + '  <div><span>Atendió:</span><span>' + escapar(cajero) + '</span></div>'
+                + '</div>'
+                + '<div class="tk-sep"></div>'
+                + '<table class="tk-tabla"><thead><tr><th>Cant</th><th>Concepto</th><th class="num">Importe</th></tr></thead>'
+                + '<tbody>' + filasTicket + filaEnvio + '</tbody></table>'
+                + '<div class="tk-sep"></div>'
+                + '<div class="tk-totales">'
+                + '  <div class="tk-total-mayor"><span>TOTAL</span><strong>' + dinero(resultado.total) + '</strong></div>'
+                + '  <div><span>' + escapar(textoMetodo) + '</span><span>' + dinero(resultado.montoRecibido) + '</span></div>'
+                + '  <div><span>Cambio</span><span>' + dinero(resultado.cambio) + '</span></div>'
+                + '</div>'
+                + '<div class="tk-sep"></div>'
+                + '<div class="tk-pie"><p>¡Gracias por su visita!</p><small>Este comprobante no es factura fiscal</small></div>';
+    }
+
     abrirModal(
         '<div class="modal-basic"><h2>Ticket de pago - ' + escapar(p.destino) + '</h2>'
-        + '<p class="muted">Folio ' + escapar(resultado.folio) + ' - ' + new Date().toLocaleString('es-MX') + '</p>'
+        + '<p class="muted">Folio ' + escapar(resultado.folio) + ' - ' + fechaHora + '</p>'
         + lineas + envio
         + '<div class="receipt-line receipt-total"><strong>TOTAL</strong><strong>' + dinero(resultado.total) + '</strong></div>'
         + '<div class="receipt-line"><span>' + escapar(textoMetodo) + '</span><span>' + dinero(resultado.montoRecibido) + '</span></div>'

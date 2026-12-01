@@ -14,9 +14,9 @@ Toda la logica de la pantalla esta en cobro.js.
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Cobro - Mi Buen</title>
         <link rel="icon" href="assets/logo-mi-buen.png" type="image/png">
-        <link rel="stylesheet" href="estilos.css">
+        <link rel="stylesheet" href="estilos.css?v=5">
     </head>
-    <body data-roles="${sessionScope.roles}">
+    <body data-roles="${sessionScope.roles}" data-usuario="${sessionScope.usuario.nombre}" class="con-impresion-oficial">
         <%@include file="WEB-INF/partes/encabezado.jspf" %>
 
         <main class="workspace" id="main">
@@ -40,10 +40,12 @@ Toda la logica de la pantalla esta en cobro.js.
             </section>
 
             <section class="cola-cobro" id="pendientes" aria-label="Pedidos por cobrar"></section>
+            <%-- Formato oficial de ticket termico 80mm solo visible al imprimir --%>
+            <section class="ticket-impresion" id="ticketImpresion" aria-label="Ticket oficial de pago"></section>
         </main>
 
         <%@include file="WEB-INF/partes/pie.jspf" %>
         <script src="js/comun.js"></script>
-        <script src="js/cobro.js"></script>
+        <script src="js/cobro.js?v=5"></script>
     </body>
 </html>
