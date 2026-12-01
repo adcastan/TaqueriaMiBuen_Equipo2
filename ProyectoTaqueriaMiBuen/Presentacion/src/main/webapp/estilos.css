@@ -119,8 +119,8 @@ button, input, select, textarea {
     z-index: 20;
     display: flex;
     align-items: center;
-    gap: 24px;
-    padding: 12px 24px;
+    gap: 16px;
+    padding: 12px 20px;
     background: var(--tarjeta);
     border-bottom: 1px solid var(--borde);
 }
@@ -129,6 +129,7 @@ button, input, select, textarea {
     align-items: center;
     gap: 12px;
     text-decoration: none;
+    flex-shrink: 0;
 }
 .brand small {
     display: none;
@@ -164,15 +165,16 @@ button, input, select, textarea {
 }
 .header-nav {
     display: flex;
-    gap: 8px;
+    gap: 4px;
     margin: 0 auto;
     overflow-x: auto;
+    min-width: 0;
 }
 .header-nav a {
     display: flex;
     align-items: center;
     min-height: 48px;
-    padding: 0 18px;
+    padding: 0 14px;
     border-radius: var(--radio-chico);
     text-decoration: none;
     font-weight: 700;
@@ -186,7 +188,8 @@ button, input, select, textarea {
 .header-side {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
+    flex-shrink: 0;
 }
 .clock {
     font-weight: 700;
@@ -1587,6 +1590,10 @@ body.pantalla-cocina .modal .btn.secondary {
 }
 .filtro-reporte .field {
     margin-bottom: 0;
+}
+.filtro-reporte select {
+    width: auto;
+    min-width: 190px;
 }
 .filtro-reporte .field.invalid input {
     border-color: var(--rojo);

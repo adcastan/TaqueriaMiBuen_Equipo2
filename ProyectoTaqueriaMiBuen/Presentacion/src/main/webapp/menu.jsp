@@ -13,7 +13,7 @@ Solo puede entrar el ADMINISTRADOR (lo revisa FiltroSeguridad).
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Administrar menú - Mi Buen</title>
         <link rel="icon" href="assets/logo-mi-buen.png" type="image/png">
-        <link rel="stylesheet" href="estilos.css">
+        <link rel="stylesheet" href="estilos.css?v=3">
     </head>
     <body>
         <%@include file="WEB-INF/partes/encabezado.jspf" %>
@@ -50,6 +50,6 @@ Solo puede entrar el ADMINISTRADOR (lo revisa FiltroSeguridad).
 
         <%@include file="WEB-INF/partes/pie.jspf" %>
         <script src="js/comun.js"></script>
-        <script src="js/menu.js"></script>
+        <script src="js/menu.js?v=3"></script>
     </body>
 </html>
