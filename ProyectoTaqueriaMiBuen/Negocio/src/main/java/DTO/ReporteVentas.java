@@ -49,9 +49,20 @@ public class ReporteVentas {
     private List<Pedido> pedidos = new ArrayList<>();
 
     public ReporteVentas(LocalDate fechaInicio, LocalDate fechaFin, List<Pedido> pedidosDelPeriodo) {
+        this(fechaInicio, fechaFin, pedidosDelPeriodo, null);
+    }
+
+    /**
+     * Construye el reporte filtrando opcionalmente por origen de la venta:
+     * TODOS (o null), COMEDOR (en mesa), LLEVAR (mostrador/telefono/WhatsApp) o APPS (DiDi/Uber).
+     */
+    public ReporteVentas(LocalDate fechaInicio, LocalDate fechaFin, List<Pedido> pedidosDelPeriodo, String origen) {
         this.fechaInicio = fechaInicio;
         this.fechaFin = fechaFin;
         for (Pedido pedido : pedidosDelPeriodo) {
+            if (!coincideOrigen(pedido, origen)) {
+                continue;
+            }
             if (pedido.getEstado() == EstadoPedido.PAGADO) {
                 pedidos.add(pedido);
                 totalVendido = totalVendido.add(pedido.calcularTotal());
@@ -60,6 +71,59 @@ public class ReporteVentas {
             }
         }
         pedidosCobrados = pedidos.size();
+    }
+
+    public static boolean coincideOrigen(Pedido pedido, String origen) {
+        if (origen == null || origen.isBlank() || "TODOS".equalsIgnoreCase(origen)) {
+            return true;
+        }
+        if ("COMEDOR".equalsIgnoreCase(origen)) {
+            return pedido.getCanal() == Enums.CanalPedido.MESA;
+        }
+        if ("APPS".equalsIgnoreCase(origen)) {
+            return pedido.getCanal() != null && pedido.getCanal().esDeApp();
+        }
+        if ("LLEVAR".equalsIgnoreCase(origen)) {
+            return pedido.getCanal() != Enums.CanalPedido.MESA && (pedido.getCanal() == null || !pedido.getCanal().esDeApp());
+        }
+        return true;
+    }
+
+    /**
+     * Desglose simple de cuanto vendio el negocio en comedor, para llevar/domicilio directo y apps.
+     */
+    public List<Map<String, Object>> ventasPorOrigen() {
+        BigDecimal comedor = new BigDecimal("0.00");
+        BigDecimal llevar = new BigDecimal("0.00");
+        BigDecimal apps = new BigDecimal("0.00");
+        int nComedor = 0, nLlevar = 0, nApps = 0;
+        for (Pedido p : pedidos) {
+            BigDecimal t = p.calcularTotal();
+            if (p.getCanal() == Enums.CanalPedido.MESA) {
+                comedor = comedor.add(t);
+                nComedor++;
+            } else if (p.getCanal() != null && p.getCanal().esDeApp()) {
+                apps = apps.add(t);
+                nApps++;
+            } else {
+                llevar = llevar.add(t);
+                nLlevar++;
+            }
+        }
+        List<Map<String, Object>> lista = new ArrayList<>();
+        if (nComedor > 0) lista.add(filaOrigen("Comedor (mesas)", nComedor, comedor));
+        if (nLlevar > 0) lista.add(filaOrigen("Para llevar / WhatsApp", nLlevar, llevar));
+        if (nApps > 0) lista.add(filaOrigen("Apps (DiDi / Uber)", nApps, apps));
+        lista.sort((a, b) -> ((BigDecimal) b.get("total")).compareTo((BigDecimal) a.get("total")));
+        return lista;
+    }
+
+    private Map<String, Object> filaOrigen(String nombre, int cantidad, BigDecimal total) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("nombre", nombre);
+        m.put("pedidos", cantidad);
+        m.put("total", total);
+        return m;
     }
 
     /**

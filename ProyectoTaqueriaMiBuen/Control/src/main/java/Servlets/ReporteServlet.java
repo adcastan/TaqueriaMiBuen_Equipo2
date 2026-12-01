@@ -47,12 +47,15 @@ public class ReporteServlet extends HttpServlet {
         try {
             LocalDate inicio = fecha(req.getParameter("inicio"));
             LocalDate fin = fecha(req.getParameter("fin"));
+            String origen = req.getParameter("origen");
             if (ruta == null || "/".equals(ruta)) {
                 String agrupar = req.getParameter("agrupar");
                 boolean comparar = "true".equals(req.getParameter("comparar"));
-                Json.enviar(resp, 200, armarReporte(inicio, fin, agrupar, comparar));
+                Json.enviar(resp, 200, armarReporte(inicio, fin, agrupar, comparar, origen));
             } else if ("/pedidos".equals(ruta)) {
-                Json.enviar(resp, 200, armarPedidos(reporteService.generarReporteVentas(inicio, fin).getPedidos()));
+                ReporteVentas base = reporteService.generarReporteVentas(inicio, fin);
+                ReporteVentas filtrado = new ReporteVentas(inicio, fin, base.getPedidos(), origen);
+                Json.enviar(resp, 200, armarPedidos(filtrado.getPedidos()));
             } else {
                 Json.error(resp, 404, "Ruta no encontrada");
             }
@@ -66,22 +69,30 @@ public class ReporteServlet extends HttpServlet {
         }
     }
 
-    // Lo que necesita la pantalla: resumen, barras, productos y, si se pidio, el periodo anterior.
-    private Map<String, Object> armarReporte(LocalDate inicio, LocalDate fin, String agrupar, boolean comparar) {
-        ReporteVentas reporte = reporteService.generarReporteVentas(inicio, fin);
+    // Lo que necesita la pantalla: resumen, barras, productos, ventas por origen y comparativa opcional.
+    private Map<String, Object> armarReporte(LocalDate inicio, LocalDate fin, String agrupar, boolean comparar, String origen) {
+        ReporteVentas completo = reporteService.generarReporteVentas(inicio, fin);
+        ReporteVentas reporte = (origen == null || origen.isBlank() || "TODOS".equalsIgnoreCase(origen))
+                ? completo
+                : new ReporteVentas(inicio, fin, completo.getPedidos(), origen);
         List<Map<String, Object>> barras = reporte.ventasPor(agrupar);
 
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("fechaInicio", reporte.getFechaInicio().toString());
         m.put("fechaFin", reporte.getFechaFin().toString());
         m.put("agrupar", agrupar);
+        m.put("origen", origen == null || origen.isBlank() ? "TODOS" : origen);
         m.put("totalVendido", reporte.getTotalVendido());
         m.put("pedidosCobrados", reporte.getPedidosCobrados());
         m.put("pedidosSinCobrar", reporte.getPedidosSinCobrar());
         m.put("productos", reporte.productosMasVendidos(PRODUCTOS_EN_REPORTE));
+        m.put("porOrigen", reporte.ventasPorOrigen());
 
         if (comparar) {
-            ReporteVentas anterior = reporteService.generarReporteAnterior(inicio, fin);
+            ReporteVentas antCompleto = reporteService.generarReporteAnterior(inicio, fin);
+            ReporteVentas anterior = (origen == null || origen.isBlank() || "TODOS".equalsIgnoreCase(origen))
+                    ? antCompleto
+                    : new ReporteVentas(antCompleto.getFechaInicio(), antCompleto.getFechaFin(), antCompleto.getPedidos(), origen);
             List<Map<String, Object>> barrasAnteriores = anterior.ventasPor(agrupar);
             // Cada barra se compara con la que ocupa el mismo lugar en el periodo anterior.
             for (int i = 0; i < barras.size(); i++) {
