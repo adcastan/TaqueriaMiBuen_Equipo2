@@ -7,7 +7,9 @@ import DTO.ProductoDTO;
 import Entidades.Categoria;
 import Entidades.IngredienteExtra;
 import Entidades.Producto;
+import Enums.UnidadVenta;
 import Exceptions.NegocioException;
+import Herramientas.Dinero;
 import IAccesoDatos.ICategoriaDAO;
 import IAccesoDatos.IIngredienteExtraDAO;
 import IAccesoDatos.IProductoDAO;
@@ -105,51 +107,94 @@ public class MenuService implements IMenuService {
     }
 
     /**
-     * Primero se guarda el producto y despues se le ponen los extras que ya
-     * existen, asi JPA no intenta registrar otra vez esos extras.
+     * Primero se guarda el producto y despues se le ponen los extras y las piezas
+     * de paquete que ya existen, asi JPA no intenta registrar otra vez esas entidades.
      * @param dto
      * @return 
      */
     @Override
     public Producto registrarProducto(ProductoDTO dto) {
-        validarProducto(dto);
+        validarProducto(dto, null);
         Categoria categoria = obtenerCategoria(dto.getIdCategoria());
-        Producto producto = new Producto(categoria, dto.getNombre().trim(), dto.getDescripcion(), dto.getPrecio());
-        producto.setDisponible(dto.isDisponible());
-        productoDAO.registrar(producto);
+        String nombreLimpio = dto.getNombre().trim();
+        Producto existente = productoDAO.buscarPorNombre(nombreLimpio);
+        if (existente != null && existente.isActivo()) {
+            throw new NegocioException("Ya existe un producto llamado " + nombreLimpio);
+        }
+        Map<Integer, Integer> componentes = validarComponentes(dto.getComponentes(), null);
         List<IngredienteExtra> extras = buscarExtras(dto.getIdsExtras());
+
+        Producto producto = new Producto(categoria, nombreLimpio, limpiarDescripcion(dto.getDescripcion()),
+                Dinero.redondear(dto.getPrecio()));
+        producto.setPrecioApps(dto.getPrecioApps() == null ? null : Dinero.redondear(dto.getPrecioApps()));
+        producto.setUnidadVenta(leerUnidadVenta(dto.getUnidadVenta()));
+        producto.setPasaPorParrilla(dto.isPasaPorParrilla());
+        producto.setDisponible(dto.isDisponible());
+        producto.setActivo(true);
+        productoDAO.registrar(producto);
         if (!extras.isEmpty()) {
             producto.setExtras(extras);
             productoDAO.actualizar(producto);
         }
-        return producto;
+        if (!componentes.isEmpty()) {
+            productoDAO.guardarComponentes(producto.getIdProducto(), componentes);
+        }
+        return productoDAO.buscarPorId(producto.getIdProducto());
     }
 
-    // Cambia los datos de un producto revisando que vengan bien
+    // Cambia los datos de un producto revisando que vengan bien (CU-01)
     @Override
     public Producto actualizarProducto(int idProducto, ProductoDTO dto) {
         Producto producto = productoDAO.buscarPorId(idProducto);
-        if (producto == null) {
+        if (producto == null || !producto.isActivo()) {
             throw new NegocioException("No existe el producto " + idProducto);
         }
-        validarProducto(dto);
+        validarProducto(dto, idProducto);
+        String nombreLimpio = dto.getNombre().trim();
+        Producto otro = productoDAO.buscarPorNombre(nombreLimpio);
+        if (otro != null && otro.isActivo() && !otro.getIdProducto().equals(idProducto)) {
+            throw new NegocioException("Ya existe otro producto llamado " + nombreLimpio);
+        }
+        Map<Integer, Integer> componentes = validarComponentes(dto.getComponentes(), idProducto);
+        List<IngredienteExtra> extras = buscarExtras(dto.getIdsExtras());
+
         producto.setCategoria(obtenerCategoria(dto.getIdCategoria()));
-        producto.setNombre(dto.getNombre().trim());
-        producto.setDescripcion(dto.getDescripcion());
-        producto.setPrecio(dto.getPrecio());
+        producto.setNombre(nombreLimpio);
+        producto.setDescripcion(limpiarDescripcion(dto.getDescripcion()));
+        producto.setPrecio(Dinero.redondear(dto.getPrecio()));
+        producto.setPrecioApps(dto.getPrecioApps() == null ? null : Dinero.redondear(dto.getPrecioApps()));
+        producto.setUnidadVenta(leerUnidadVenta(dto.getUnidadVenta()));
+        producto.setPasaPorParrilla(dto.isPasaPorParrilla());
         producto.setDisponible(dto.isDisponible());
-        producto.setExtras(buscarExtras(dto.getIdsExtras()));
+        producto.setExtras(extras);
         productoDAO.actualizar(producto);
-        return producto;
+        productoDAO.guardarComponentes(idProducto, componentes);
+        return productoDAO.buscarPorId(idProducto);
     }
 
     // Da de baja o de alta un producto en el menu (por ejemplo, cuando se acaba)
     @Override
     public void cambiarDisponibilidad(int idProducto, boolean disponible) {
-        if (productoDAO.buscarPorId(idProducto) == null) {
+        Producto producto = productoDAO.buscarPorId(idProducto);
+        if (producto == null || !producto.isActivo()) {
             throw new NegocioException("No existe el producto " + idProducto);
         }
         productoDAO.cambiarDisponible(idProducto, disponible);
+    }
+
+    // Baja logica de un producto del menu (no se borra de la BD para conservar pedidos historicos)
+    @Override
+    public void eliminarProducto(int idProducto) {
+        Producto producto = productoDAO.buscarPorId(idProducto);
+        if (producto == null || !producto.isActivo()) {
+            throw new NegocioException("No existe el producto " + idProducto);
+        }
+        List<Producto> paquetes = productoDAO.buscarPaquetesActivosConComponente(idProducto);
+        if (!paquetes.isEmpty()) {
+            throw new NegocioException("No se puede eliminar porque forma parte del paquete "
+                    + paquetes.get(0).getNombre());
+        }
+        productoDAO.darDeBaja(idProducto);
     }
 
     // Da de alta un ingrediente extra con su precio
@@ -162,7 +207,7 @@ public class MenuService implements IMenuService {
         if (precio == null || precio.signum() < 0) {
             throw new NegocioException("El precio del extra no puede ser negativo");
         }
-        IngredienteExtra extra = new IngredienteExtra(nombre.trim(), precio);
+        IngredienteExtra extra = new IngredienteExtra(nombre.trim(), Dinero.redondear(precio));
         extraDAO.registrar(extra);
         return extra;
     }
@@ -173,14 +218,69 @@ public class MenuService implements IMenuService {
         return extraDAO.listar();
     }
 
-    // El producto necesita nombre y un precio mayor a cero
-    private void validarProducto(ProductoDTO dto) {
+    // El producto necesita nombre, categoria, precio > 0 y precios de apps validos
+    private void validarProducto(ProductoDTO dto, Integer idActual) {
         if (dto == null || dto.getNombre() == null || dto.getNombre().isBlank()) {
             throw new NegocioException("Escribe el nombre del producto");
+        }
+        if (dto.getNombre().trim().length() > 100) {
+            throw new NegocioException("El nombre no puede pasar de 100 letras");
+        }
+        if (dto.getDescripcion() != null && dto.getDescripcion().trim().length() > 255) {
+            throw new NegocioException("La descripcion no puede pasar de 255 letras");
         }
         if (dto.getPrecio() == null || dto.getPrecio().signum() <= 0) {
             throw new NegocioException("El precio debe ser mayor a cero");
         }
+        if (dto.getPrecioApps() != null && dto.getPrecioApps().signum() <= 0) {
+            throw new NegocioException("El precio de apps debe ser mayor a cero");
+        }
+        leerUnidadVenta(dto.getUnidadVenta());
+    }
+
+    private UnidadVenta leerUnidadVenta(String unidad) {
+        if (unidad == null || unidad.isBlank()) {
+            return UnidadVenta.PIEZA;
+        }
+        try {
+            return UnidadVenta.valueOf(unidad.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new NegocioException("Unidad de venta no valida: usa PIEZA o KILO");
+        }
+    }
+
+    private String limpiarDescripcion(String descripcion) {
+        if (descripcion == null || descripcion.isBlank()) {
+            return null;
+        }
+        return descripcion.trim();
+    }
+
+    // Valida las piezas de un paquete (combo): existen, activas, cantidad >= 1 y sin anidacion
+    private Map<Integer, Integer> validarComponentes(Map<Integer, Integer> componentes, Integer idPaquete) {
+        Map<Integer, Integer> limpios = new LinkedHashMap<>();
+        if (componentes == null || componentes.isEmpty()) {
+            return limpios;
+        }
+        for (Map.Entry<Integer, Integer> entrada : componentes.entrySet()) {
+            Integer idComp = entrada.getKey();
+            Integer cantidad = entrada.getValue();
+            if (idComp == null || cantidad == null || cantidad <= 0) {
+                throw new NegocioException("Cada pieza del paquete debe tener una cantidad mayor a cero");
+            }
+            if (idPaquete != null && idPaquete.equals(idComp)) {
+                throw new NegocioException("Un paquete no puede incluirse a si mismo");
+            }
+            Producto pieza = productoDAO.buscarPorId(idComp);
+            if (pieza == null || !pieza.isActivo()) {
+                throw new NegocioException("No existe la pieza del paquete con id " + idComp);
+            }
+            if (pieza.esPaquete()) {
+                throw new NegocioException("No se puede meter un paquete dentro de otro (" + pieza.getNombre() + ")");
+            }
+            limpios.put(idComp, cantidad);
+        }
+        return limpios;
     }
 
     // Busca la categoria y avisa con un mensaje claro si no existe

@@ -118,6 +118,9 @@ public class KdsDAO implements IKdsDAO{
                     cambiados++;
                 }
             }
+            if (cambiados == 0) {
+                throw new IllegalStateException("Esa comanda ya no existe o se cancelo");
+            }
             em.getTransaction().commit();
             return cambiados;
         } catch (Exception e) {

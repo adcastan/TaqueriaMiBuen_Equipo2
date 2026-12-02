@@ -2,6 +2,7 @@ package IAccesoDatos;
 
 import Entidades.Producto;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Operaciones de base de datos de los productos del menu. 
@@ -37,4 +38,13 @@ public interface IProductoDAO {
 
     // Marca el producto como disponible o agotado.
     public void cambiarDisponible(int idProducto, boolean disponible);
+
+    // Da de baja logica un producto del menu (activo = false, sin borrar historial).
+    public void darDeBaja(int idProducto);
+
+    // Reemplaza las piezas (componentes) de un paquete.
+    public void guardarComponentes(int idPaquete, Map<Integer, Integer> componentesPorId);
+
+    // Paquetes activos que incluyen al producto indicado como componente.
+    public List<Producto> buscarPaquetesActivosConComponente(int idComponente);
 }

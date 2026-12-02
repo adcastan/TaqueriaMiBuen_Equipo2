@@ -54,17 +54,20 @@ public class FiltroSeguridad implements Filter {
         boolean esCocina = ruta.startsWith("/api/kds") || ruta.equals("/kds.jsp");
         boolean esCaja = ruta.startsWith("/api/cobros") || ruta.equals("/cobro.jsp");
         boolean esReporte = ruta.startsWith("/api/reportes") || ruta.equals("/reportes.jsp");
+        // GET /api/menu lo usan los meseros al tomar pedidos; administrar el menu es solo ADMINISTRADOR
+        boolean esAdminMenu = ruta.equals("/menu.jsp")
+                || (ruta.startsWith("/api/menu") && (!"GET".equalsIgnoreCase(req.getMethod()) || !ruta.equals("/api/menu")));
 
-        // Cada zona tiene sus roles: cocina, caja o pedidos. Antes la caja no se
+        // Cada zona tiene sus roles: cocina, caja, administracion o pedidos. Antes la caja no se
         // revisaba y un mesero podia abrir la pantalla de cobro escribiendo la ruta
         List<String> permitidos = ROLES_PEDIDOS;
         if (esCocina) {
             permitidos = ROLES_COCINA;
         } else if (esCaja) {
             permitidos = ROLES_CAJA;
-        } else if (esReporte) { 
-            permitidos = ROLES_REPORTES; 
-}
+        } else if (esReporte || esAdminMenu) {
+            permitidos = ROLES_REPORTES;
+        }
         if (!ruta.equals("/logout") && !tieneAlguno(roles, permitidos)) {
             negar(req, resp, 403, "Tu rol no tiene permiso para esta pantalla");
             return;

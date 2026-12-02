@@ -2,10 +2,12 @@ package DTO;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Datos que captura el administrador para registrar o modificar un producto del menu.
+ * Datos que captura el administrador para registrar o modificar un producto del menu (CU-01).
  * @author Equipo 2
  */
 public class ProductoDTO {
@@ -14,8 +16,13 @@ public class ProductoDTO {
     private String nombre;
     private String descripcion;
     private BigDecimal precio;
+    private BigDecimal precioApps;
+    private String unidadVenta = "PIEZA";
+    private boolean pasaPorParrilla = true;
     private boolean disponible = true;
     private List<Integer> idsExtras = new ArrayList<>();
+    // Si es paquete: idProductoComponente -> cantidad de piezas
+    private Map<Integer, Integer> componentes = new LinkedHashMap<>();
 
     public ProductoDTO() {
     }
@@ -59,6 +66,30 @@ public class ProductoDTO {
         this.precio = precio;
     }
 
+    public BigDecimal getPrecioApps() {
+        return precioApps;
+    }
+
+    public void setPrecioApps(BigDecimal precioApps) {
+        this.precioApps = precioApps;
+    }
+
+    public String getUnidadVenta() {
+        return unidadVenta;
+    }
+
+    public void setUnidadVenta(String unidadVenta) {
+        this.unidadVenta = unidadVenta;
+    }
+
+    public boolean isPasaPorParrilla() {
+        return pasaPorParrilla;
+    }
+
+    public void setPasaPorParrilla(boolean pasaPorParrilla) {
+        this.pasaPorParrilla = pasaPorParrilla;
+    }
+
     public boolean isDisponible() {
         return disponible;
     }
@@ -73,5 +104,13 @@ public class ProductoDTO {
 
     public void setIdsExtras(List<Integer> idsExtras) {
         this.idsExtras = idsExtras;
+    }
+
+    public Map<Integer, Integer> getComponentes() {
+        return componentes;
+    }
+
+    public void setComponentes(Map<Integer, Integer> componentes) {
+        this.componentes = componentes;
     }
 }

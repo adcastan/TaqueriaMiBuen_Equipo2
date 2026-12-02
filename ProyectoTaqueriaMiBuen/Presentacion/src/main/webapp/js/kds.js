@@ -23,10 +23,15 @@ async function cargarCola() {
     try {
         cola = await api('api/kds?terminal=' + idTerminal);
         dibujarCola();
-        document.getElementById('ultimaActualizacion').textContent =
+        const badge = document.getElementById('ultimaActualizacion');
+        badge.className = 'pill green';
+        badge.textContent =
                 'Actualizado ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     } catch (e) {
-        mostrarAviso('Sin conexion con el servidor: ' + e.message, true);
+        const badge = document.getElementById('ultimaActualizacion');
+        badge.className = 'pill red';
+        badge.textContent = 'Sin conexión';
+        mostrarAviso(e.sinConexion ? 'Sin conexión con el servidor' : ('Sin conexión con el servidor: ' + e.message), true);
     } finally {
         cargando = false;
     }
