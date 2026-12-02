@@ -35,8 +35,9 @@ Cada pagina pone el atributo "seccion" antes de incluirlo para marcar el boton a
         <a class="<%= "cocina".equals(seccion) ? "active" : ""%>" href="kds.jsp">Monitor de cocina</a>
         <% }%>
         <% if (esAdmin) {%>
-                <a class="<%= "reportes".equals(seccion) ? "active" : ""%>" href="reportes.jsp">Reportes</a>
-                <% }%>
+        <a class="<%= "menu".equals(seccion) ? "active" : ""%>" href="menu.jsp">Menú</a>
+        <a class="<%= "reportes".equals(seccion) ? "active" : ""%>" href="reportes.jsp">Reportes</a>
+        <% }%>
     </nav>
     <div class="header-side">
         <span class="clock" id="reloj"></span>
