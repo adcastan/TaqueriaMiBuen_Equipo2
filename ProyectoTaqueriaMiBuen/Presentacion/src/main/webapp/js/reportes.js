@@ -1,13 +1,13 @@
 /*
- * reportes.js Script de reportes.jsp.
- * Pide a ReporteServlet las ventas del periodo y dibuja el resumen,
- * la grafica de barras y los productos mas vendidos.
- * La grafica se hace con div y CSS.
+ * reportes.js - Script de reportes.jsp (CU-09 Reporte de ventas).
+ * Muestra un resumen claro en palabras para personas que no acostumbran leer graficas,
+ * tarjetas de totales, grafica de barras solo cuando aplica (semana, mes o comparacion),
+ * desglose tocable por periodo y lista de los platillos que mas dinero dejaron.
  * Equipo 2
  */
 
 let reporte = null;        // ultimo reporte generado
-let periodoAbierto = null;  // barra que se toco, para regresar a su lista de pedidos
+let periodoAbierto = null; // periodo que se toco, para regresar a su lista de pedidos
 
 // ---------- Fechas ----------
 
@@ -30,8 +30,12 @@ function elegirRapido(rapido) {
     if (rapido === 'SEMANA') {
         const dia = (hoy.getDay() + 6) % 7; // lunes = 0
         inicio.setDate(hoy.getDate() - dia);
+        document.getElementById('agrupar').value = 'DIA';
     } else if (rapido === 'MES') {
         inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+        document.getElementById('agrupar').value = 'SEMANA';
+    } else {
+        document.getElementById('agrupar').value = 'DIA';
     }
     document.getElementById('fechaInicio').value = textoFecha(inicio);
     document.getElementById('fechaFin').value = textoFecha(hoy);
@@ -63,10 +67,11 @@ async function generarReporte() {
     try {
         reporte = await api('api/reportes/ventas?inicio=' + inicio + '&fin=' + fin
                 + '&agrupar=' + agrupar + '&comparar=' + comparar);
-        // Si quedo un aviso de error de antes, ya no aplica
         document.getElementById('toast').className = '';
+        document.getElementById('btnImprimir').hidden = false;
         dibujarReporte();
     } catch (e) {
+        document.getElementById('btnImprimir').hidden = true;
         if (e.estado === 400) {
             document.getElementById('campoFechas').classList.add('invalid');
             mostrarAviso(e.message, true);
@@ -85,30 +90,119 @@ function dibujarReporte() {
     // Flujo 2.2.6: pedidos que no se han cobrado no cuentan en el total
     document.getElementById('avisoReporte').innerHTML = r.pedidosSinCobrar > 0
             ? '<div class="aviso-reporte">Hay ' + r.pedidosSinCobrar + (r.pedidosSinCobrar === 1 ? ' pedido' : ' pedidos')
-              + ' sin cobrar en este periodo; no se cuentan en el total.</div>'
+              + ' sin cobrar en este periodo; todavía no cuentan en el total.</div>'
             : '';
 
     const sinVentas = r.pedidosCobrados === 0;
-    const vsTexto = r.totalAnterior == null ? '' : ' vs. ' + fechaCorta(r.inicioAnterior) + ' a ' + fechaCorta(r.finAnterior);
-    let html = '<div class="reporte-izq">'
-            + '<div class="tarjetas-reporte">'
+    const promedio = r.pedidosCobrados > 0 ? Number(r.totalVendido) / r.pedidosCobrados : 0;
+    const comparar = r.totalAnterior != null;
+    const vsTexto = !comparar ? '' : ' vs. ' + fechaCorta(r.inicioAnterior) + ' a ' + fechaCorta(r.finAnterior);
+
+    let html = '<div class="reporte-izq">';
+
+    // 1. Tres tarjetas grandes y faciles de leer
+    html += '<div class="tarjetas-reporte">'
             + tarjeta('Total vendido', dinero(r.totalVendido), cambioDinero(r.totalVendido, r.totalAnterior, vsTexto))
             + tarjeta('Pedidos cobrados', String(r.pedidosCobrados), cambioPedidos(r.pedidosCobrados, r.pedidosAnterior, vsTexto))
-            + '<div class="card tarjeta-reporte centrada"><button class="btn secondary" type="button" onclick="imprimirReporte()">IMPRIMIR REPORTE</button></div>'
+            + tarjeta('Promedio por pedido', dinero(promedio),
+                    r.pedidosCobrados > 0 ? '<small>Lo que gastó en promedio cada cliente</small>' : '<small>Sin pedidos cobrados</small>')
             + '</div>';
 
     if (sinVentas) {
-        // sin ventas en el periodo
-        html += '<div class="card empty"><strong>No hay ventas registradas en el periodo seleccionado</strong>Elige otro rango de fechas.</div>';
+        html += '<div class="card empty"><strong>No hay ventas registradas en este periodo</strong>'
+                + 'Prueba eligiendo «Esta semana», «Este mes» u otro rango de fechas.</div>';
     } else {
-        html += graficaHtml(r);
+        // 2. Explicacion en palabras claras (para quien no acostumbra leer graficas)
+        html += resumenEnPalabrasHtml(r, promedio);
+
+        // 3. Grafica de barras SOLO cuando hay varios periodos (semana/mes/varios dias) o se compara
+        const mostrarGrafica = (r.periodos && r.periodos.length > 1) || comparar;
+        if (mostrarGrafica) {
+            html += graficaHtml(r);
+        }
+
+        // 4. Desglose simple en lista (siempre legible y tocable para ver los pedidos)
+        html += desglosePeriodosHtml(r);
     }
-    html += '</div>' + productosHtml(r.productos);
+
+    html += '</div>' + productosHtml(r.productos, Number(r.totalVendido));
     document.getElementById('reporte').innerHTML = html;
 }
 
-function tarjeta(titulo, valor, cambio) {
-    return '<div class="card tarjeta-reporte"><span>' + titulo + '</span><strong>' + valor + '</strong>' + cambio + '</div>';
+function tarjeta(titulo, valor, detalle) {
+    return '<div class="card tarjeta-reporte"><span>' + titulo + '</span><strong>' + valor + '</strong>' + detalle + '</div>';
+}
+
+// Explica con frases sencillas cuanto se vendio, cual fue el mejor periodo,
+// el platillo estrella y como salio contra el periodo anterior.
+function resumenEnPalabrasHtml(r, promedio) {
+    const esUnSoloDia = r.fechaInicio === r.fechaFin;
+    const periodoTexto = esUnSoloDia
+            ? 'El ' + fechaCorta(r.fechaInicio)
+            : 'Del ' + fechaCorta(r.fechaInicio) + ' al ' + fechaCorta(r.fechaFin);
+
+    const puntos = [];
+
+    // Resumen principal
+    puntos.push(periodoTexto + ' vendiste <strong>' + dinero(r.totalVendido) + '</strong> en <strong>'
+            + r.pedidosCobrados + (r.pedidosCobrados === 1 ? ' pedido cobrado' : ' pedidos cobrados')
+            + '</strong> (en promedio <strong>' + dinero(promedio) + '</strong> por pedido).');
+
+    // Comparacion contra periodo anterior en palabras claras
+    if (r.totalAnterior != null) {
+        const diff = Number(r.totalVendido) - Number(r.totalAnterior);
+        const ant = Number(r.totalAnterior);
+        const rangoAnt = fechaCorta(r.inicioAnterior) + ' al ' + fechaCorta(r.finAnterior);
+        if (diff > 0) {
+            const pct = ant > 0 ? ' (' + (diff / ant * 100).toFixed(1) + '% más)' : '';
+            puntos.push('<span class="texto-sube">Subieron tus ventas:</span> vendiste <strong>' + dinero(diff)
+                    + ' más</strong> que del ' + rangoAnt + pct + '.');
+        } else if (diff < 0) {
+            const pct = ant > 0 ? ' (' + (Math.abs(diff) / ant * 100).toFixed(1) + '% menos)' : '';
+            puntos.push('<span class="texto-baja">Bajaron tus ventas:</span> vendiste <strong>' + dinero(Math.abs(diff))
+                    + ' menos</strong> que del ' + rangoAnt + pct + '.');
+        } else {
+            puntos.push('Vendiste exactamente lo mismo que del ' + rangoAnt + '.');
+        }
+    }
+
+    // Mejor dia / semana / mes (solo cuando hay mas de un periodo)
+    if (r.periodos && r.periodos.length > 1) {
+        const mejor = encontrarMejorPeriodo(r.periodos);
+        if (mejor && Number(mejor.total) > 0) {
+            const nombreUnidad = {DIA: 'Tu mejor día', SEMANA: 'Tu mejor semana', MES: 'Tu mejor mes'}[r.agrupar] || 'Tu mejor periodo';
+            puntos.push(nombreUnidad + ' fue <strong>' + escapar(mejor.etiqueta) + '</strong> con <strong>'
+                    + dinero(mejor.total) + '</strong> (' + mejor.pedidos
+                    + (mejor.pedidos === 1 ? ' pedido' : ' pedidos') + ').');
+        }
+        const sinVenta = r.periodos.filter(p => Number(p.total) === 0).length;
+        if (sinVenta > 0) {
+            const palabra = {DIA: sinVenta === 1 ? 'día' : 'días', SEMANA: sinVenta === 1 ? 'semana' : 'semanas', MES: sinVenta === 1 ? 'mes' : 'meses'}[r.agrupar];
+            puntos.push('Hubo <strong>' + sinVenta + ' ' + palabra + '</strong> sin ventas registradas en este periodo.');
+        }
+    }
+
+    // Producto que mas dinero dejo
+    if (r.productos && r.productos.length > 0) {
+        const top = r.productos[0];
+        puntos.push('Lo que más dinero te dejó fue <strong>' + escapar(top.nombre) + '</strong>: se vendieron <strong>'
+                + cantidadTexto(top) + '</strong> por un total de <strong>' + dinero(top.importe) + '</strong>.');
+    }
+
+    return '<section class="card resumen-claro">'
+            + '<h2>Resumen claro de tus ventas</h2>'
+            + '<ul>' + puntos.map(t => '<li>' + t + '</li>').join('') + '</ul>'
+            + '</section>';
+}
+
+function encontrarMejorPeriodo(periodos) {
+    let mejor = null;
+    for (const p of periodos) {
+        if (!mejor || Number(p.total) > Number(mejor.total)) {
+            mejor = p;
+        }
+    }
+    return mejor;
 }
 
 // Cuanto subio o bajo contra el periodo anterior
@@ -131,35 +225,70 @@ function flecha(diferencia) {
     return '<small>= ';
 }
 
-// Grafica de barras: la altura de cada barra es su venta entre la venta mas alta.
+// Grafica de barras legible: con scroll horizontal si hay muchos dias para que nunca se encimen los textos.
 function graficaHtml(r) {
     const comparar = r.totalAnterior != null;
     let maximo = 0;
     r.periodos.forEach(p => {
         maximo = Math.max(maximo, Number(p.total), comparar ? Number(p.totalAnterior) : 0);
     });
+    const mejor = r.periodos.length > 1 ? encontrarMejorPeriodo(r.periodos) : null;
     const titulo = {DIA: 'Ventas por día', SEMANA: 'Ventas por semana', MES: 'Ventas por mes'}[r.agrupar];
-    let barras = '';
-    let etiquetas = '';
+    const minAncho = comparar ? 92 : 76;
+
+    let columnas = '';
     r.periodos.forEach((p, i) => {
         const alto = maximo > 0 ? Math.round(Number(p.total) / maximo * 100) : 0;
-        let columna = '';
+        const esMejor = mejor && p === mejor && Number(p.total) > 0;
+        let barras = '';
         if (comparar) {
             const altoAnterior = maximo > 0 ? Math.round(Number(p.totalAnterior) / maximo * 100) : 0;
-            columna += '<div class="barra anterior" style="height:' + altoAnterior + '%" title="Periodo anterior: ' + dinero(p.totalAnterior) + '"></div>';
+            barras += '<div class="barra anterior" style="height:' + altoAnterior + '%" title="Periodo anterior: ' + dinero(p.totalAnterior) + '"></div>';
         }
-        columna += '<div class="barra" style="height:' + alto + '%"></div>';
-        barras += '<button class="columna" type="button" onclick="verPedidos(' + i + ')" title="' + escapar(p.etiqueta) + ': ' + dinero(p.total) + '">'
-                + '<span class="monto">' + dineroCorto(p.total) + '</span><div class="barras">' + columna + '</div></button>';
-        etiquetas += '<span>' + escapar(p.etiqueta) + '</span>';
+        barras += '<div class="barra' + (esMejor ? ' mejor' : '') + '" style="height:' + alto + '%"></div>';
+
+        columnas += '<button class="columna-wrap" type="button" style="min-width:' + minAncho + 'px" onclick="verPedidos(' + i + ')" '
+                + 'title="' + escapar(p.etiqueta) + ': ' + dinero(p.total) + ' (' + p.pedidos + ' pedidos)">'
+                + '  <span class="monto">' + dineroCorto(p.total) + '</span>'
+                + '  <div class="barras">' + barras + '</div>'
+                + '  <span class="etiqueta-col">' + escapar(p.etiqueta) + (esMejor ? ' ★' : '') + '</span>'
+                + '</button>';
     });
+
     const leyenda = comparar
-            ? '<span class="cuadro anterior"></span> Periodo anterior <span class="cuadro"></span> Periodo elegido · '
+            ? '<span class="cuadro anterior"></span> Periodo anterior &nbsp; <span class="cuadro"></span> Periodo actual · '
             : '';
-    return '<section class="card grafica-reporte"><h2>' + titulo + '</h2>'
-            + '<div class="grafica">' + barras + '</div>'
-            + '<div class="etiquetas">' + etiquetas + '</div>'
-            + '<small class="leyenda">' + leyenda + 'Toca una barra para ver sus pedidos.</small></section>';
+    return '<section class="card grafica-reporte">'
+            + '<div class="grafica-cabeza"><h2>' + titulo + '</h2>'
+            + '<small>Toca cualquier barra para ver los pedidos cobrados</small></div>'
+            + '<div class="grafica-scroll"><div class="grafica">' + columnas + '</div></div>'
+            + '<small class="leyenda">' + leyenda + 'La estrella (★) marca tu mejor periodo.</small>'
+            + '</section>';
+}
+
+// Desglose en lista sencilla para quienes prefieren leer renglones en vez de grafica
+function desglosePeriodosHtml(r) {
+    const comparar = r.totalAnterior != null;
+    const mejor = r.periodos.length > 1 ? encontrarMejorPeriodo(r.periodos) : null;
+    const titulo = r.periodos.length === 1
+            ? 'Pedidos cobrados del día'
+            : {DIA: 'Detalle día por día', SEMANA: 'Detalle semana por semana', MES: 'Detalle mes por mes'}[r.agrupar];
+
+    const filas = r.periodos.map((p, i) => {
+        const esMejor = mejor && p === mejor && Number(p.total) > 0;
+        const badgeMejor = esMejor ? ' <span class="pill green">Mejor</span>' : '';
+        const anteriorTxt = comparar ? ' · Antes: ' + dinero(p.totalAnterior) : '';
+        return '<button class="renglon-reporte" type="button" onclick="verPedidos(' + i + ')">'
+                + '<span><strong>' + escapar(p.etiqueta) + badgeMejor + '</strong>'
+                + '<small>' + p.pedidos + (p.pedidos === 1 ? ' pedido cobrado' : ' pedidos cobrados') + anteriorTxt + '</small></span>'
+                + '<span class="monto-renglon"><strong>' + dinero(p.total) + '</strong><small>Ver pedidos ›</small></span>'
+                + '</button>';
+    }).join('');
+
+    return '<section class="card desglose-reporte">'
+            + '<h2>' + titulo + '</h2>'
+            + '<div class="lista-desglose">' + filas + '</div>'
+            + '</section>';
 }
 
 // numeros sin centavos para que quepa arriba de la barra.
@@ -167,15 +296,26 @@ function dineroCorto(cantidad) {
     return '$' + Math.round(Number(cantidad)).toLocaleString('es-MX');
 }
 
-function productosHtml(productos) {
+function productosHtml(productos, totalVendido) {
     let filas = '';
     productos.forEach((p, i) => {
-        filas += '<li><span>' + (i + 1) + '. ' + escapar(p.nombre) + '</span><strong>' + cantidadTexto(p) + '</strong></li>';
+        const importe = Number(p.importe || 0);
+        const pct = totalVendido > 0 ? Math.round(importe / totalVendido * 100) : 0;
+        filas += '<li>'
+                + '<div class="prod-rep-info">'
+                + '  <strong>' + (i + 1) + '. ' + escapar(p.nombre) + '</strong>'
+                + '  <small>' + cantidadTexto(p) + (pct > 0 ? ' · ' + pct + '% de tus ventas' : '') + '</small>'
+                + '</div>'
+                + '<strong class="prod-rep-monto">' + dinero(importe) + '</strong>'
+                + '</li>';
     });
     if (!filas) {
-        filas = '<li class="vacio">Sin productos vendidos</li>';
+        filas = '<li class="vacio">Sin productos vendidos en este periodo</li>';
     }
-    return '<section class="card productos-reporte"><h2>Productos más vendidos <small>(por importe)</small></h2><ol>' + filas + '</ol></section>';
+    return '<section class="card productos-reporte">'
+            + '<h2>Lo que más se vendió <small>(ordenado por dinero)</small></h2>'
+            + '<ol>' + filas + '</ol>'
+            + '</section>';
 }
 
 // pzs o kgs
@@ -233,6 +373,7 @@ async function verPedido(idPedido, folio) {
 // ---------- Imprimir ----------
 
 function imprimirReporte() {
+    if (!reporte) return;
     const ahora = new Date();
     const hora = String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0');
     document.getElementById('encabezadoImpresion').innerHTML = '<h1>Taquería Mi Buen</h1>'
@@ -242,7 +383,8 @@ function imprimirReporte() {
     window.print();
 }
 
-// Al entrar: "Hoy" seleccionado y agrupado por dia
+// Al entrar: "Hoy" seleccionado y genera el reporte automatico
 document.getElementById('fechaInicio').max = textoFecha(new Date());
 document.getElementById('fechaFin').max = textoFecha(new Date());
 elegirRapido('HOY');
+generarReporte();
