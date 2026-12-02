@@ -1569,15 +1569,21 @@ body.pantalla-cocina .modal .btn.secondary {
 /* ---------- Reporte de ventas ---------- */
 .filtro-reporte {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px 16px;
-    padding: 16px 20px;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 20px;
     margin-bottom: 16px;
 }
-.filtro-reporte h1 {
-    font-size: 24px;
-    flex-basis: 100%;
+.filtro-fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px 20px;
+}
+.filtro-fila-acciones {
+    padding-top: 12px;
+    border-top: 1px solid var(--borde);
+    justify-content: space-between;
 }
 .filtro-reporte .field {
     margin-bottom: 0;
@@ -1588,14 +1594,15 @@ body.pantalla-cocina .modal .btn.secondary {
 }
 .rapidos {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 }
 .chip {
-    min-height: 48px;
-    padding: 0 16px;
-    border: 2px solid transparent;
-    border-radius: var(--radio-chico);
-    background: var(--fondo);
+    min-height: 52px;
+    padding: 0 18px;
+    border: 2px solid var(--borde);
+    border-radius: 12px;
+    background: var(--tarjeta);
     color: var(--texto);
     font: inherit;
     font-weight: 700;
@@ -1603,6 +1610,7 @@ body.pantalla-cocina .modal .btn.secondary {
 }
 .chip.on {
     background: var(--verde);
+    border-color: var(--verde);
     color: #fff;
 }
 .fechas {
@@ -1613,8 +1621,8 @@ body.pantalla-cocina .modal .btn.secondary {
 .check-comparar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 48px;
+    gap: 10px;
+    min-height: 52px;
     font-weight: 600;
     cursor: pointer;
 }
@@ -1625,7 +1633,7 @@ body.pantalla-cocina .modal .btn.secondary {
 }
 .aviso-reporte {
     margin-bottom: 16px;
-    padding: 12px 16px;
+    padding: 14px 18px;
     border-radius: var(--radio-chico);
     background: var(--ambar-suave);
     color: var(--ambar);
@@ -1633,7 +1641,7 @@ body.pantalla-cocina .modal .btn.secondary {
 }
 .reporte {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 360px;
     gap: 16px;
     align-items: start;
 }
@@ -1651,7 +1659,7 @@ body.pantalla-cocina .modal .btn.secondary {
     gap: 16px;
 }
 .tarjeta-reporte {
-    padding: 16px 18px;
+    padding: 18px 20px;
 }
 .tarjeta-reporte span {
     display: block;
@@ -1665,29 +1673,59 @@ body.pantalla-cocina .modal .btn.secondary {
     font-size: 30px;
     font-weight: 800;
     color: var(--verde);
+    margin: 4px 0;
 }
 .tarjeta-reporte small {
-    font-weight: 700;
+    display: block;
+    font-weight: 600;
     color: var(--texto-suave);
+    font-size: 13px;
 }
-.tarjeta-reporte small.sube {
+.tarjeta-reporte small.sube, .texto-sube {
     color: var(--verde);
+    font-weight: 700;
 }
-.tarjeta-reporte small.baja {
+.tarjeta-reporte small.baja, .texto-baja {
     color: var(--rojo);
+    font-weight: 700;
 }
-.tarjeta-reporte.centrada {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+.resumen-claro {
+    padding: 18px 20px;
+    border-left: 5px solid var(--verde);
 }
-.grafica-reporte, .productos-reporte {
-    padding: 16px 18px;
-}
-.grafica-reporte h2, .productos-reporte h2 {
+.resumen-claro h2, .grafica-reporte h2, .desglose-reporte h2, .productos-reporte h2 {
     font-size: 16px;
     text-transform: uppercase;
     margin-bottom: 12px;
+}
+.resumen-claro ul {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.resumen-claro li {
+    font-size: 16px;
+    line-height: 1.5;
+}
+.grafica-reporte, .desglose-reporte, .productos-reporte {
+    padding: 18px 20px;
+}
+.grafica-cabeza {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.grafica-cabeza h2 {
+    margin-bottom: 0;
+}
+.grafica-cabeza small {
+    color: var(--texto-suave);
+    font-weight: 600;
 }
 .productos-reporte h2 small {
     text-transform: none;
@@ -1695,65 +1733,68 @@ body.pantalla-cocina .modal .btn.secondary {
     font-weight: 600;
     color: var(--texto-suave);
 }
+.grafica-scroll {
+    overflow-x: auto;
+    padding-bottom: 6px;
+}
 .grafica {
     display: flex;
     align-items: stretch;
-    gap: 10px;
-    height: 260px;
-    border-bottom: 2px solid var(--borde);
+    gap: 12px;
+    min-height: 250px;
+    padding-top: 8px;
 }
-.columna {
-    flex: 1;
+.columna-wrap {
+    flex: 1 0 76px;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
     align-items: center;
-    min-width: 0;
-    padding: 0;
+    gap: 6px;
+    height: 240px;
+    padding: 6px 4px 0;
     border: 0;
+    border-radius: var(--radio-chico);
     background: none;
     font: inherit;
+    color: var(--texto);
     cursor: pointer;
 }
-.columna .monto {
-    font-size: 12px;
+.columna-wrap:active {
+    background: var(--fondo);
+}
+.columna-wrap .monto {
+    font-size: 13px;
     font-weight: 700;
-    margin-bottom: 4px;
     white-space: nowrap;
 }
-.columna .barras {
+.columna-wrap .barras {
+    flex: 1;
+    min-height: 0;
     display: flex;
     align-items: flex-end;
+    justify-content: center;
     gap: 4px;
     width: 100%;
-    height: 100%;
+    max-width: 56px;
+    border-bottom: 2px solid var(--borde);
+    padding-bottom: 2px;
 }
 .barra {
     flex: 1;
-    min-height: 2px;
+    min-height: 3px;
     border-radius: 6px 6px 0 0;
     background: var(--verde);
+}
+.barra.mejor {
+    background: var(--verde-oscuro);
 }
 .barra.anterior {
     background: #C9CDE0;
 }
-.columna:hover .barra:not(.anterior) {
-    background: var(--verde-oscuro);
-}
-.etiquetas {
-    display: flex;
-    gap: 10px;
-    padding-top: 6px;
-}
-.etiquetas span {
-    flex: 1;
-    min-width: 0;
-    text-align: center;
-    font-size: 12px;
+.etiqueta-col {
+    font-size: 13px;
     font-weight: 700;
     color: var(--texto-suave);
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 .leyenda {
@@ -1771,6 +1812,19 @@ body.pantalla-cocina .modal .btn.secondary {
 .cuadro.anterior {
     background: #C9CDE0;
 }
+.lista-desglose {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.monto-renglon {
+    text-align: right;
+}
+.monto-renglon strong {
+    display: block;
+    color: var(--verde);
+    font-size: 18px;
+}
 .productos-reporte ol {
     list-style: none;
     margin: 0;
@@ -1779,12 +1833,29 @@ body.pantalla-cocina .modal .btn.secondary {
 .productos-reporte li {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     gap: 12px;
-    padding: 10px 0;
+    padding: 12px 0;
     border-bottom: 1px solid var(--borde);
+}
+.productos-reporte li:last-child {
+    border-bottom: 0;
 }
 .productos-reporte li.vacio {
     color: var(--texto-suave);
+}
+.prod-rep-info strong {
+    display: block;
+    font-size: 16px;
+}
+.prod-rep-info small {
+    color: var(--texto-suave);
+    font-size: 13px;
+}
+.prod-rep-monto {
+    color: var(--verde);
+    font-size: 17px;
+    white-space: nowrap;
 }
 .lista-reporte {
     display: flex;
@@ -1800,7 +1871,7 @@ body.pantalla-cocina .modal .btn.secondary {
     gap: 12px;
     width: 100%;
     min-height: 56px;
-    padding: 8px 14px;
+    padding: 10px 14px;
     border: 1px solid var(--borde);
     border-radius: var(--radio-chico);
     background: var(--tarjeta);
@@ -1819,6 +1890,144 @@ button.renglon-reporte {
 .encabezado-impresion {
     display: none;
 }
+
+/* ---------- Administrar Menu (CU-01) ---------- */
+.barra-menu-admin {
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.filtros-menu-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+.resumen-menu-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.grid-menu-admin {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 16px;
+}
+.grid-menu-admin > .empty {
+    grid-column: 1 / -1;
+}
+.tarjeta-producto-admin {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.tarjeta-producto-admin.agotado {
+    background: #FAFAFB;
+    border-color: #E5C4C9;
+}
+.producto-admin-cabeza {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+.precio-admin {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--verde);
+    white-space: nowrap;
+}
+.precio-admin small {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--texto-suave);
+}
+.desc-admin {
+    color: var(--texto-suave);
+    font-size: 14px;
+}
+.badges-admin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.meta-menu {
+    font-size: 14px;
+    color: var(--texto-suave);
+}
+.acciones-admin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--borde);
+}
+.checks-admin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-bottom: 12px;
+}
+.bloque-modal-admin {
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid var(--borde);
+}
+.label-bloque {
+    display: block;
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 6px;
+}
+.ayuda-bloque {
+    display: block;
+    color: var(--texto-suave);
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+.chips-extras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.agregar-pieza-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 90px auto;
+    gap: 8px;
+    align-items: center;
+}
+.agregar-pieza-row select, .agregar-pieza-row input {
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 2px solid var(--borde);
+    border-radius: 12px;
+    font: inherit;
+}
+.lista-piezas-modal {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+}
+.renglon-pieza-modal {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-chico);
+    background: var(--fondo);
+}
+.confirm-texto {
+    font-size: 17px;
+    line-height: 1.5;
+}
+
 @media (max-width: 1180px) {
     .reporte {
         grid-template-columns: 1fr;
@@ -1828,10 +2037,16 @@ button.renglon-reporte {
     .tarjetas-reporte {
         grid-template-columns: 1fr;
     }
+    .grid-menu-admin {
+        grid-template-columns: 1fr;
+    }
+    .agregar-pieza-row {
+        grid-template-columns: 1fr;
+    }
 }
 /* Al imprimir solo sale el reporte con su encabezado */
 @media print {
-    .app-header, .footer, .filtro-reporte, .tarjeta-reporte.centrada, .leyenda, #toast, #modal-root {
+    .app-header, .footer, .page-title, .filtro-reporte, .leyenda, #toast, #modal-root {
         display: none !important;
     }
     .encabezado-impresion {
@@ -1848,7 +2063,7 @@ button.renglon-reporte {
         grid-template-columns: 1fr;
     }
     .tarjetas-reporte {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(3, 1fr);
     }
     .card {
         box-shadow: none;
