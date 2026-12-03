@@ -2,9 +2,11 @@ package DAO;
 
 import Conexion.JPAUtil;
 import Entidades.Caja;
+import Entidades.DetallePedido;
 import Entidades.Mesa;
 import Entidades.Pago;
 import Entidades.Pedido;
+import Entidades.PedidoLocal;
 import Entidades.Usuario;
 import Enums.EstadoPedido;
 import Enums.MetodoPago;
@@ -12,6 +14,7 @@ import IAccesoDatos.IPagoDAO;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -37,14 +40,37 @@ public class PagoDAO implements IPagoDAO {
             em.getTransaction().begin();
             Mesa mesa = idMesa == null ? null : mesaDAO.bloquearParaActualizar(em, idMesa);
             Pedido pedido = em.find(Pedido.class, pago.getPedido().getIdPedido(), LockModeType.PESSIMISTIC_WRITE);
+            if (pedido == null) {
+                throw new IllegalArgumentException("No existe el pedido " + pago.getPedido().getIdPedido());
+            }
+            Mesa mesaReal = mesa;
+            if (pedido instanceof PedidoLocal) {
+                Integer idMesaReal = ((PedidoLocal) pedido).getMesa().getIdMesa();
+                if (idMesaReal != null && !idMesaReal.equals(idMesa)) {
+                    mesaReal = mesaDAO.bloquearParaActualizar(em, idMesaReal);
+                }
+            }
             if (pedido.getEstado() != EstadoPedido.POR_COBRAR) {
                 throw new IllegalStateException("Solo se puede cobrar un pedido por cobrar");
             }
             pedido.setEstado(EstadoPedido.PAGADO);
+            // Comedor: si ya comieron y pagaron, lo que quedara pendiente en cocina se cierra para no dejar comandas zombi
+            // Para llevar / Domicilio se pagan antes de cocinar, por eso esos NO se marcan listos aqui
+            if (pedido instanceof PedidoLocal) {
+                for (DetallePedido d : pedido.getDetalles()) {
+                    if (d.estaPendienteEnCocina()) {
+                        d.marcarListo();
+                    }
+                }
+            }
             pago.setPedido(pedido);
             // Lo de las apps no pasa por caja, por eso la caja puede venir vacia
             if (pago.getCaja() != null) {
-                pago.setCaja(em.find(Caja.class, pago.getCaja().getIdCaja()));
+                Caja caja = em.find(Caja.class, pago.getCaja().getIdCaja(), LockModeType.PESSIMISTIC_READ);
+                if (caja == null || !caja.isAbierta()) {
+                    throw new IllegalStateException("La caja ya fue cerrada");
+                }
+                pago.setCaja(caja);
             }
             pago.setUsuario(em.find(Usuario.class, pago.getUsuario().getIdUsuario()));
             em.persist(pago);
@@ -53,6 +79,9 @@ public class PagoDAO implements IPagoDAO {
             // otras cuentas sigue ocupada o en ambar, si no, vuelve a verde
             if (mesa != null) {
                 mesaDAO.recalcularEstado(em, mesa);
+            }
+            if (mesaReal != null && (mesa == null || !mesaReal.getIdMesa().equals(mesa.getIdMesa()))) {
+                mesaDAO.recalcularEstado(em, mesaReal);
             }
             em.getTransaction().commit();
             return pago;
@@ -107,6 +136,39 @@ public class PagoDAO implements IPagoDAO {
                     .getSingleResult();
             // SUM regresa null si no hay pagos; en ese caso son cero pesos
             return total == null ? new BigDecimal("0.00") : total;
+        } finally {
+            em.close();
+        }
+    }
+
+    // Cuantos cobros se registraron en una caja con un metodo (efectivo, tarjeta o transferencia)
+    @Override
+    public int contarPorMetodo(int idCaja, MetodoPago metodo) {
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            Long total = em.createQuery(
+                    "SELECT COUNT(p) FROM Pago p WHERE p.caja.idCaja = :idCaja AND p.metodo = :metodo", Long.class)
+                    .setParameter("idCaja", idCaja)
+                    .setParameter("metodo", metodo)
+                    .getSingleResult();
+            return total == null ? 0 : total.intValue();
+        } finally {
+            em.close();
+        }
+    }
+
+    // Todos los pagos correspondientes a los pedidos indicados
+    @Override
+    public List<Pago> listarPorPedidos(List<Integer> idsPedidos) {
+        if (idsPedidos == null || idsPedidos.isEmpty()) {
+            return new ArrayList<>();
+        }
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            return em.createQuery(
+                    "SELECT p FROM Pago p WHERE p.pedido.idPedido IN :ids ORDER BY p.fecha", Pago.class)
+                    .setParameter("ids", idsPedidos)
+                    .getResultList();
         } finally {
             em.close();
         }

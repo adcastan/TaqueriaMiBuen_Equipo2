@@ -25,5 +25,11 @@ public interface IPagoDAO {
 
     // Suma de los pagos de una caja con un metodo (EFECTIVO, TARJETA o TRANSFERENCIA).
     public BigDecimal totalPorMetodo(int idCaja, MetodoPago metodo);
+
+    // Cantidad de pagos registrados en una caja con un metodo (EFECTIVO, TARJETA o TRANSFERENCIA).
+    public int contarPorMetodo(int idCaja, MetodoPago metodo);
+
+    // Pagos de una lista de pedidos (para desglose por metodo en reportes).
+    public List<Pago> listarPorPedidos(List<Integer> idsPedidos);
 }
 
