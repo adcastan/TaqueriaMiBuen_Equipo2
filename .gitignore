@@ -1,1 +1,10 @@
 **/target/
+.env
+*.log
+*.bak
+*.sql.gz
+nbactions.xml
+nbproject/private/
+.DS_Store
+Thumbs.db
+
