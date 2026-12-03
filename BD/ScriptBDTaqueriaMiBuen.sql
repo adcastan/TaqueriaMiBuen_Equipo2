@@ -276,7 +276,8 @@ CREATE TABLE pedido (
   FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario),
   FOREIGN KEY (id_usuario_modifico) REFERENCES usuario (id_usuario),
   FOREIGN KEY (id_usuario_descuento) REFERENCES usuario (id_usuario),
-  INDEX idx_pedido_estado (estado)
+  INDEX idx_pedido_estado (estado),
+  INDEX idx_pedido_fecha (fecha_apertura)
 );
 CREATE TABLE pedido_local (
   id_pedido        INT PRIMARY KEY,
@@ -351,7 +352,8 @@ CREATE TABLE pago (
   FOREIGN KEY (id_pedido) REFERENCES pedido (id_pedido),
   FOREIGN KEY (id_caja) REFERENCES caja (id_caja),
   FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario),
-  INDEX idx_pago_pedido (id_pedido)
+  INDEX idx_pago_pedido (id_pedido),
+  INDEX idx_pago_fecha (fecha)
 );
 -- Cada producto del pedido. Tambien es la cola del monitor de cocina.
 CREATE TABLE detalle_pedido (
@@ -411,7 +413,9 @@ CREATE TABLE terminal_kds (
 -- =====================================================================
 INSERT INTO mesa (numero, capacidad) VALUES
   (1,4),(2,4),(3,4),(4,4),(5,4),(6,4),(7,4),(8,4);
-INSERT INTO configuracion (clave, valor) VALUES ('LIMITE_DESCUENTO_PCT', '10');
+INSERT INTO configuracion (clave, valor) VALUES
+  ('LIMITE_DESCUENTO_PCT', '10'),
+  ('ULTIMO_TURNO_COCINA', '0');
 -- La comision real de cada app esta por confirmar con el cliente
 INSERT INTO plataforma (clave, nombre, comision_pct) VALUES
   ('DIDI_FOOD', 'DiDi Food', 0), ('UBER_EATS', 'Uber Eats', 0);
@@ -446,14 +450,9 @@ INSERT INTO producto (id_categoria, nombre, descripcion, precio, precio_apps, un
   (5,'Agua de Cebada chica','Vaso chico de agua de cebada',20.00,NULL,'PIEZA',FALSE),
   (5,'Agua de Cebada 1/2 litro','Medio litro de agua de cebada',25.00,NULL,'PIEZA',FALSE),
   (5,'Agua de Cebada 1 litro','Un litro de agua de cebada',40.00,NULL,'PIEZA',FALSE);
-INSERT INTO ingrediente_extra (nombre, precio) VALUES
-  ('Tortilla de harina',5.00),('Queso extra',15.00),('Carne extra',30.00),('Aguacate',12.00),
-  ('Sin cebolla',0),('Sin salsa',0),('Salsa aparte',0);
-INSERT INTO producto_extra (id_producto, id_extra)
-  SELECT p.id_producto, e.id_extra
-  FROM producto p
-  JOIN ingrediente_extra e ON e.id_extra IN (2,4,5,6,7)
-  WHERE p.pasa_por_parrilla = TRUE;
+-- En Taqueria Mi Buen la verdura y salsas van en traste aparte; la cebolla asada se pide sin costo en nota de cocina.
+INSERT INTO ingrediente_extra (nombre, precio, activo) VALUES
+  ('Cebolla asada',0,FALSE);
 INSERT INTO proveedor (nombre, telefono, que_surte) VALUES
   ('Carnes del Valle','6441110001','Carne de res'),('Tortillería La Esperanza','6441110002','Tortillas'),
   ('Distribuidora de refrescos','6441110003','Refrescos');
