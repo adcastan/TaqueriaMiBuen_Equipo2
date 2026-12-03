@@ -67,6 +67,9 @@ public class PedidoDAO implements IPedidoDAO {
                 // Paso 1 del orden de bloqueo: la mesa. Si dos meseros pican la misma
                 // mesa libre al mismo tiempo, el segundo espera aqui y luego ve que ya esta ocupada
                 mesa = mesaDAO.bloquearParaActualizar(em, local.getMesa().getIdMesa());
+                if (mesa == null) {
+                    throw new IllegalArgumentException("No existe la mesa indicada");
+                }
                 // Si la mesa esta pegada a otra, los pedidos van en la principal del grupo
                 if (mesa.estaUnida()) {
                     throw new IllegalStateException("La mesa " + mesa.getNumero() + " esta junto a la mesa "
@@ -318,11 +321,11 @@ public class PedidoDAO implements IPedidoDAO {
             int segunda = Math.max(idOrigen, idMesaDestino);
             Mesa m1 = mesaDAO.bloquearParaActualizar(em, primera);
             Mesa m2 = mesaDAO.bloquearParaActualizar(em, segunda);
+            if (m1 == null || m2 == null) {
+                throw new IllegalArgumentException("No existe la mesa indicada");
+            }
             Mesa origen = m1.getIdMesa() == idOrigen ? m1 : m2;
             Mesa destino = m1.getIdMesa() == idOrigen ? m2 : m1;
-            if (destino == null) {
-                throw new IllegalArgumentException("No existe la mesa destino");
-            }
             if (!destino.estaDisponible() || destino.estaUnida()) {
                 throw new IllegalStateException("La mesa " + destino.getNumero() + " no esta libre");
             }
@@ -331,6 +334,12 @@ public class PedidoDAO implements IPedidoDAO {
                         + " esta junto a otras mesas; separalas antes de cambiar la cuenta");
             }
             PedidoLocal pedido = em.find(PedidoLocal.class, idPedido, LockModeType.PESSIMISTIC_WRITE);
+            if (pedido == null) {
+                throw new IllegalArgumentException("No existe el pedido " + idPedido);
+            }
+            if (!pedido.getMesa().getIdMesa().equals(origen.getIdMesa())) {
+                throw new IllegalStateException("El pedido cambio de mesa mientras se procesaba; intenta de nuevo");
+            }
             if (pedido.getEstado() != EstadoPedido.ABIERTO && pedido.getEstado() != EstadoPedido.POR_COBRAR) {
                 throw new IllegalStateException("El pedido ya no esta activo");
             }
@@ -482,10 +491,28 @@ public class PedidoDAO implements IPedidoDAO {
             if (pedido == null) {
                 throw new IllegalArgumentException("No existe el pedido " + idPedido);
             }
+            Mesa mesaReal = mesa;
+            if (pedido instanceof PedidoLocal) {
+                Integer idMesaReal = ((PedidoLocal) pedido).getMesa().getIdMesa();
+                if (idMesaReal != null && !idMesaReal.equals(idMesa)) {
+                    mesaReal = mesaDAO.bloquearParaActualizar(em, idMesaReal);
+                }
+            }
             pedido.cerrar();
+            // Comedor: si la mesa ya pidio la cuenta, ya terminaron de comer y se limpia del KDS antes del cobro
+            if (pedido instanceof PedidoLocal) {
+                for (DetallePedido d : pedido.getDetalles()) {
+                    if (d.getProducto() != null && d.getProducto().isPasaPorParrilla() && d.estaPendienteEnCocina()) {
+                        d.marcarListo();
+                    }
+                }
+            }
             pedido.registrarCambio(usuarioEn(em, usuario));
             if (mesa != null) {
                 mesaDAO.recalcularEstado(em, mesa);
+            }
+            if (mesaReal != null && (mesa == null || !mesaReal.getIdMesa().equals(mesa.getIdMesa()))) {
+                mesaDAO.recalcularEstado(em, mesaReal);
             }
             em.getTransaction().commit();
             cargarDetalles(pedido);
@@ -495,6 +522,94 @@ public class PedidoDAO implements IPedidoDAO {
                 em.getTransaction().rollback();
             }
             throw new RuntimeException("No se pudo cerrar el pedido: " + e.getMessage(), e);
+        } finally {
+            em.close();
+        }
+    }
+
+    /**
+     * Reabre una cuenta POR_COBRAR para devolverla a ABIERTO y recalcula el
+     * estado de la mesa (vuelve a ocupada).
+     */
+    @Override
+    public Pedido reabrirPedido(int idPedido, Usuario modifico) {
+        Integer idMesa = mesaDAO.idMesaDelPedido(idPedido);
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            em.getTransaction().begin();
+            Mesa mesa = idMesa == null ? null : mesaDAO.bloquearParaActualizar(em, idMesa);
+            Pedido pedido = em.find(Pedido.class, idPedido, LockModeType.PESSIMISTIC_WRITE);
+            if (pedido == null) {
+                throw new IllegalArgumentException("No existe el pedido " + idPedido);
+            }
+            Mesa mesaReal = mesa;
+            if (pedido instanceof PedidoLocal) {
+                Integer idMesaReal = ((PedidoLocal) pedido).getMesa().getIdMesa();
+                if (idMesaReal != null && !idMesaReal.equals(idMesa)) {
+                    mesaReal = mesaDAO.bloquearParaActualizar(em, idMesaReal);
+                }
+            }
+            pedido.reabrir();
+            pedido.registrarCambio(usuarioEn(em, modifico));
+            if (mesa != null) {
+                mesaDAO.recalcularEstado(em, mesa);
+            }
+            if (mesaReal != null && (mesa == null || !mesaReal.getIdMesa().equals(mesa.getIdMesa()))) {
+                mesaDAO.recalcularEstado(em, mesaReal);
+            }
+            em.getTransaction().commit();
+            cargarDetalles(pedido);
+            return pedido;
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("No se pudo reabrir el pedido: " + e.getMessage(), e);
+        } finally {
+            em.close();
+        }
+    }
+
+    /**
+     * Marca como LISTO todos los detalles pendientes en cocina del pedido
+     * para limpiar la comanda del KDS al recoger los platos en barra.
+     */
+    @Override
+    public Pedido marcarEntregadoCocina(int idPedido, Usuario usuario) {
+        Integer idMesa = mesaDAO.idMesaDelPedido(idPedido);
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            em.getTransaction().begin();
+            if (idMesa != null) {
+                mesaDAO.bloquearParaActualizar(em, idMesa);
+            }
+            Pedido pedido = em.find(Pedido.class, idPedido, LockModeType.PESSIMISTIC_WRITE);
+            if (pedido == null) {
+                throw new IllegalArgumentException("No existe el pedido " + idPedido);
+            }
+            if (pedido instanceof PedidoLocal) {
+                Integer idMesaReal = ((PedidoLocal) pedido).getMesa().getIdMesa();
+                if (idMesaReal != null && !idMesaReal.equals(idMesa)) {
+                    mesaDAO.bloquearParaActualizar(em, idMesaReal);
+                }
+            }
+            if (pedido.getEstado() == EstadoPedido.CANCELADO) {
+                throw new IllegalStateException("El pedido esta cancelado");
+            }
+            for (DetallePedido d : pedido.getDetalles()) {
+                if (d.estaPendienteEnCocina()) {
+                    d.marcarListo();
+                }
+            }
+            pedido.registrarCambio(usuarioEn(em, usuario));
+            em.getTransaction().commit();
+            cargarDetalles(pedido);
+            return pedido;
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("No se pudo marcar como entregado en cocina: " + e.getMessage(), e);
         } finally {
             em.close();
         }
@@ -522,11 +637,21 @@ public class PedidoDAO implements IPedidoDAO {
             if (pedido == null) {
                 throw new IllegalArgumentException("No existe el pedido " + idPedido);
             }
+            Mesa mesaReal = mesa;
+            if (pedido instanceof PedidoLocal) {
+                Integer idMesaReal = ((PedidoLocal) pedido).getMesa().getIdMesa();
+                if (idMesaReal != null && !idMesaReal.equals(idMesa)) {
+                    mesaReal = mesaDAO.bloquearParaActualizar(em, idMesaReal);
+                }
+            }
             pedido.cancelar(motivo, autorizadaPor);
             pedido.registrarCambio(usuarioEn(em, usuario));
             em.persist(pedido.getCancelacion());
             if (mesa != null) {
                 mesaDAO.recalcularEstado(em, mesa);
+            }
+            if (mesaReal != null && (mesa == null || !mesaReal.getIdMesa().equals(mesa.getIdMesa()))) {
+                mesaDAO.recalcularEstado(em, mesaReal);
             }
             em.getTransaction().commit();
             cargarDetalles(pedido);
@@ -585,7 +710,7 @@ public class PedidoDAO implements IPedidoDAO {
         EntityManager em = JPAUtil.obtenerEntityManager();
         try {
             List<Pedido> pedidos = em.createQuery(
-                    "SELECT p FROM Pedido p WHERE p.fechaApertura BETWEEN :inicio AND :fin ORDER BY p.fechaApertura", Pedido.class)
+                    "SELECT p FROM Pedido p WHERE p.fechaApertura >= :inicio AND p.fechaApertura < :fin ORDER BY p.fechaApertura", Pedido.class)
                     .setParameter("inicio", inicio)
                     .setParameter("fin", fin)
                     .getResultList();
@@ -686,7 +811,7 @@ public class PedidoDAO implements IPedidoDAO {
                     .setParameter(1, String.valueOf(ultimo + cuantos))
                     .executeUpdate();
         } else {
-            ultimo = Integer.parseInt(fila.get(0).toString());
+            ultimo = Math.max(Integer.parseInt(fila.get(0).toString()), siguienteOrdenCola(em) - 1);
             em.createNativeQuery("UPDATE configuracion SET valor = ? WHERE clave = 'ULTIMO_TURNO_COCINA'")
                     .setParameter(1, String.valueOf(ultimo + cuantos))
                     .executeUpdate();

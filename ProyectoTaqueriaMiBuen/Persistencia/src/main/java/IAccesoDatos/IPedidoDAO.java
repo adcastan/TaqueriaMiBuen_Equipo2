@@ -70,6 +70,12 @@ public interface IPedidoDAO {
     // Igual, pero anotando quien lo cerro.
     Pedido cerrarPedido(int idPedido, Usuario usuario);
 
+    // Reabre un pedido POR_COBRAR para volverlo a ABIERTO.
+    Pedido reabrirPedido(int idPedido, Usuario modifico);
+
+    // Marca como LISTO todo lo pendiente en cocina de un pedido (despacho manos libres desde el mesero).
+    Pedido marcarEntregadoCocina(int idPedido, Usuario usuario);
+
     // Cancela el pedido y guarda el motivo.
     Pedido cancelarPedido(int idPedido, String motivo, String autorizadaPor);
 

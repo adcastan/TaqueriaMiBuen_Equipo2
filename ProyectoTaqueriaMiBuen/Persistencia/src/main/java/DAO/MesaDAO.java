@@ -177,6 +177,9 @@ public class MesaDAO implements IMesaDAO{
             em.getTransaction().begin();
             Mesa m1 = bloquearParaActualizar(em, Math.min(idPrincipal, idMesa));
             Mesa m2 = bloquearParaActualizar(em, Math.max(idPrincipal, idMesa));
+            if (m1 == null || m2 == null) {
+                throw new IllegalArgumentException("No existe la mesa indicada");
+            }
             Mesa principal = m1.getIdMesa() == idPrincipal ? m1 : m2;
             Mesa mesa = m1.getIdMesa() == idPrincipal ? m2 : m1;
             // Una mesa que ya es principal de otro grupo no se puede pegar a otra
