@@ -244,6 +244,17 @@ public class DetallePedido implements Serializable {
     }
 
     /**
+     * Regresa un producto a la parrilla (por ejemplo si el cocinero lo marco
+     * listo por accidente). No aplica para productos cancelados.
+     */
+    public void regresarAParrilla() {
+        if (estadoPreparacion == EstadoPreparacion.CANCELADO) {
+            throw new IllegalStateException("No se puede regresar a parrilla un producto cancelado");
+        }
+        estadoPreparacion = EstadoPreparacion.EN_PREPARACION;
+    }
+
+    /**
      * Saca el producto del pedido sin borrarlo: queda guardado como cancelado
      * con su motivo y quien lo autorizo, para que no se pierda el rastro.
      */

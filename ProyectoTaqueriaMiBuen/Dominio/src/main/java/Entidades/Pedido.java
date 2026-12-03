@@ -253,6 +253,18 @@ public abstract class Pedido implements Serializable {
     }
 
     /**
+     * Reabre una cuenta que estaba por cobrar para poder agregar o ajustar
+     * productos antes de cobrarla. Limpia el total congelado.
+     */
+    public void reabrir() {
+        if (estado != EstadoPedido.POR_COBRAR) {
+            throw new IllegalStateException("Solo se puede reabrir una cuenta que esta por cobrar");
+        }
+        estado = EstadoPedido.ABIERTO;
+        total = null;
+    }
+
+    /**
      * Cancela todo el pedido. Lo que la cocina no ha terminado se marca como
      * cancelado para que desaparezca del monitor; lo que ya estaba listo se
      * queda como listo porque si se preparo.
