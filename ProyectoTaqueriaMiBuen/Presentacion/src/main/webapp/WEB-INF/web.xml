@@ -4,6 +4,8 @@
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
          version="6.0">
     <display-name>Taqueria Mi Buen</display-name>
+    <request-character-encoding>UTF-8</request-character-encoding>
+    <response-character-encoding>UTF-8</response-character-encoding>
     <!-- Pagina que abre al entrar a http://localhost:8080/TaqueriaMiBuen/ -->
     <welcome-file-list>
         <welcome-file>login.jsp</welcome-file>
@@ -13,4 +15,13 @@
     <session-config>
         <session-timeout>480</session-timeout>
     </session-config>
+
+    <!-- Garantiza UTF-8 en todas las paginas JSP y fragmentos incluidos (.jspf) -->
+    <jsp-config>
+        <jsp-property-group>
+            <url-pattern>*.jsp</url-pattern>
+            <url-pattern>*.jspf</url-pattern>
+            <page-encoding>UTF-8</page-encoding>
+        </jsp-property-group>
+    </jsp-config>
 </web-app>
