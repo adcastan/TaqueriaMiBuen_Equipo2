@@ -36,7 +36,7 @@ public class FiltroSeguridad implements Filter {
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse resp = (HttpServletResponse) response;
-        String ruta = req.getRequestURI().substring(req.getContextPath().length());
+        String ruta = obtenerRuta(req);
 
         if (ruta.isEmpty() || ruta.equals("/") || LIBRES.contains(ruta)
                 || ruta.startsWith("/assets/") || ruta.startsWith("/js/")) {
@@ -54,9 +54,11 @@ public class FiltroSeguridad implements Filter {
         boolean esCocina = ruta.startsWith("/api/kds") || ruta.equals("/kds.jsp");
         boolean esCaja = ruta.startsWith("/api/cobros") || ruta.equals("/cobro.jsp");
         boolean esReporte = ruta.startsWith("/api/reportes") || ruta.equals("/reportes.jsp");
-        // GET /api/menu lo usan los meseros al tomar pedidos; administrar el menu es solo ADMINISTRADOR
+        // GET /api/menu y /api/menu/ lo usan los meseros al tomar pedidos; administrar el menu es solo ADMINISTRADOR
+        boolean esConsultaMenu = "GET".equalsIgnoreCase(req.getMethod())
+                && (ruta.equals("/api/menu") || ruta.equals("/api/menu/"));
         boolean esAdminMenu = ruta.equals("/menu.jsp")
-                || (ruta.startsWith("/api/menu") && (!"GET".equalsIgnoreCase(req.getMethod()) || !ruta.equals("/api/menu")));
+                || (ruta.startsWith("/api/menu") && !esConsultaMenu);
 
         // Cada zona tiene sus roles: cocina, caja, administracion o pedidos. Antes la caja no se
         // revisaba y un mesero podia abrir la pantalla de cobro escribiendo la ruta
@@ -88,12 +90,22 @@ public class FiltroSeguridad implements Filter {
         return false;
     }
 
+    // Quita el contextPath y parametros de ruta como ;jsessionid=... antes de validar permisos
+    private String obtenerRuta(HttpServletRequest req) {
+        String ruta = req.getRequestURI().substring(req.getContextPath().length());
+        int puntoComa = ruta.indexOf(';');
+        if (puntoComa >= 0) {
+            ruta = ruta.substring(0, puntoComa);
+        }
+        return ruta;
+    }
+
     // A la API se le contesta JSON. 
     // Si una pagina pide sesion se manda al login,
     // y si le falta permiso se muestra el error 403 de Tomcat.
     private void negar(HttpServletRequest req, HttpServletResponse resp, int estado, String mensaje)
             throws IOException {
-        String ruta = req.getRequestURI().substring(req.getContextPath().length());
+        String ruta = obtenerRuta(req);
         if (ruta.startsWith("/api/")) {
             Json.error(resp, estado, mensaje);
         } else if (estado == 401) {
