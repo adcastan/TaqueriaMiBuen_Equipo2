@@ -17,8 +17,10 @@ import IServicios.IMenuService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Consulta del menu para la toma de pedido (control Consultar Menu).
@@ -98,10 +100,14 @@ public class MenuService implements IMenuService {
         if (nombre == null || nombre.isBlank()) {
             throw new NegocioException("Escribe el nombre de la categoria");
         }
-        if (categoriaDAO.buscarPorNombre(nombre.trim()) != null) {
-            throw new NegocioException("Ya existe la categoria " + nombre.trim());
+        String nombreLimpio = nombre.trim();
+        if (nombreLimpio.length() > 50) {
+            throw new NegocioException("El nombre de la categoria no puede pasar de 50 letras");
         }
-        Categoria categoria = new Categoria(nombre.trim(), orden);
+        if (categoriaDAO.buscarPorNombre(nombreLimpio) != null) {
+            throw new NegocioException("Ya existe la categoria " + nombreLimpio);
+        }
+        Categoria categoria = new Categoria(nombreLimpio, orden);
         categoriaDAO.registrar(categoria);
         return categoria;
     }
@@ -203,11 +209,18 @@ public class MenuService implements IMenuService {
         if (nombre == null || nombre.isBlank()) {
             throw new NegocioException("Escribe el nombre del extra");
         }
+        String nombreLimpio = nombre.trim();
+        if (nombreLimpio.length() > 60) {
+            throw new NegocioException("El nombre del extra no puede pasar de 60 letras");
+        }
         // Precio cero = opcion sin costo ("Sin cebolla"); nunca negativo
         if (precio == null || precio.signum() < 0) {
             throw new NegocioException("El precio del extra no puede ser negativo");
         }
-        IngredienteExtra extra = new IngredienteExtra(nombre.trim(), Dinero.redondear(precio));
+        if (extraDAO.buscarActivoPorNombre(nombreLimpio) != null) {
+            throw new NegocioException("Ya existe un extra con ese nombre");
+        }
+        IngredienteExtra extra = new IngredienteExtra(nombreLimpio, Dinero.redondear(precio));
         extraDAO.registrar(extra);
         return extra;
     }
@@ -262,6 +275,13 @@ public class MenuService implements IMenuService {
         if (componentes == null || componentes.isEmpty()) {
             return limpios;
         }
+        if (idPaquete != null) {
+            List<Producto> paquetesPadre = productoDAO.buscarPaquetesActivosConComponente(idPaquete);
+            if (!paquetesPadre.isEmpty()) {
+                throw new NegocioException("No se puede convertir en paquete porque forma parte del paquete "
+                        + paquetesPadre.get(0).getNombre());
+            }
+        }
         for (Map.Entry<Integer, Integer> entrada : componentes.entrySet()) {
             Integer idComp = entrada.getKey();
             Integer cantidad = entrada.getValue();
@@ -296,9 +316,16 @@ public class MenuService implements IMenuService {
     private List<IngredienteExtra> buscarExtras(List<Integer> ids) {
         List<IngredienteExtra> extras = new ArrayList<>();
         if (ids != null) {
+            Set<Integer> vistos = new LinkedHashSet<>();
             for (Integer idExtra : ids) {
+                if (idExtra == null) {
+                    throw new NegocioException("Hay un ingrediente extra invalido en la lista");
+                }
+                if (!vistos.add(idExtra)) {
+                    continue;
+                }
                 IngredienteExtra extra = extraDAO.buscarPorId(idExtra);
-                if (extra == null) {
+                if (extra == null || !extra.isActivo()) {
                     throw new NegocioException("No existe el extra " + idExtra);
                 }
                 extras.add(extra);
