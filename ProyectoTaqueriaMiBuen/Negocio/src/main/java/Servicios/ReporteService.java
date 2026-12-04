@@ -1,17 +1,20 @@
 package Servicios;
 
 import DAO.CompraDAO;
+import DAO.PagoDAO;
 import DAO.PedidoDAO;
 import DTO.ReporteCompras;
 import DTO.ReporteVentas;
+import Entidades.Pago;
 import Exceptions.NegocioException;
 import IAccesoDatos.ICompraDAO;
+import IAccesoDatos.IPagoDAO;
 import IAccesoDatos.IPedidoDAO;
 import IServicios.IReporteService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /**
  * Servicio de Reportes.
@@ -24,6 +27,7 @@ public class ReporteService implements IReporteService {
 
     private final ICompraDAO compraDAO = new CompraDAO();
     private final IPedidoDAO pedidoDAO = new PedidoDAO();
+    private final IPagoDAO pagoDAO = new PagoDAO();
 
     // Junta las compras de un periodo con su total
     @Override
@@ -32,21 +36,39 @@ public class ReporteService implements IReporteService {
         return new ReporteCompras(inicio, fin, compraDAO.listarPorPeriodo(inicio, fin));
     }
 
-    // Junta los pedidos de un periodo; el dia final se toma completo (hasta las 23:59:59)
+    // Junta los pedidos de un periodo; el limite superior es exclusivo (inicio del dia siguiente)
     @Override
     public ReporteVentas generarReporteVentas(LocalDate inicio, LocalDate fin) {
+        return generarReporteVentas(inicio, fin, null);
+    }
+
+    // Junta los pedidos de un periodo filtrando por origen desde la lista cruda (incluye pedidosSinCobrar del origen)
+    @Override
+    public ReporteVentas generarReporteVentas(LocalDate inicio, LocalDate fin, String origen) {
         validarRango(inicio, fin);
-        return new ReporteVentas(inicio, fin, pedidoDAO.listarPorPeriodo(inicio.atStartOfDay(), fin.atTime(LocalTime.MAX)));
+        LocalDateTime desde = inicio.atStartOfDay();
+        LocalDateTime hastaExclusivo = fin.plusDays(1).atStartOfDay();
+        return new ReporteVentas(inicio, fin, pedidoDAO.listarPorPeriodo(desde, hastaExclusivo), origen);
     }
 
     // El periodo anterior dura lo mismo y termina un dia antes del inicio.
     @Override
     public ReporteVentas generarReporteAnterior(LocalDate inicio, LocalDate fin) {
+        return generarReporteAnterior(inicio, fin, null);
+    }
+
+    @Override
+    public ReporteVentas generarReporteAnterior(LocalDate inicio, LocalDate fin, String origen) {
         validarRango(inicio, fin);
         long dias = ChronoUnit.DAYS.between(inicio, fin) + 1;
         LocalDate finAnterior = inicio.minusDays(1);
         LocalDate inicioAnterior = finAnterior.minusDays(dias - 1);
-        return generarReporteVentas(inicioAnterior, finAnterior);
+        return generarReporteVentas(inicioAnterior, finAnterior, origen);
+    }
+
+    @Override
+    public List<Pago> obtenerPagosDePedidos(List<Integer> idsPedidos) {
+        return pagoDAO.listarPorPedidos(idsPedidos);
     }
 
     // Fechas, la inicial no mayor que la final y ninguna despues de hoy.

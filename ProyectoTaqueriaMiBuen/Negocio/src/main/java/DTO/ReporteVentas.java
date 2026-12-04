@@ -4,17 +4,25 @@
  */
 package DTO;
 
-import DTO.ReporteVentas;
+import Entidades.Cancelacion;
+import Entidades.DetalleExtra;
 import Entidades.DetallePedido;
 import Entidades.Pedido;
+import Entidades.PedidoDomicilio;
+import Entidades.PedidoLocal;
+import Entidades.PedidoParaLlevar;
 import Enums.EstadoPedido;
+import Enums.EstadoPreparacion;
 import Exceptions.NegocioException;
+import Herramientas.Dinero;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +46,8 @@ public class ReporteVentas {
     private static final String[] DIAS = {"Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"};
     private static final String[] MESES = {"Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"};
     private static final DateTimeFormatter DIA_MES = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final int MAX_INCIDENCIAS_CANCELADAS = 20;
 
     private LocalDate fechaInicio;
     private LocalDate fechaFin;
@@ -45,6 +55,17 @@ public class ReporteVentas {
     private BigDecimal totalVendido = new BigDecimal("0.00");
     // Pedidos del periodo que siguen abiertos o por cobrar (flujo 2.2.6); no entran al total
     private int pedidosSinCobrar;
+    private BigDecimal totalSinCobrar = new BigDecimal("0.00");
+    // Control del turno (antihormiga): cancelaciones, descuentos y cortesias del periodo
+    private int pedidosCancelados;
+    private BigDecimal montoPedidosCancelados = new BigDecimal("0.00");
+    private List<Map<String, Object>> listaCancelados = new ArrayList<>();
+    private int detallesCancelados;
+    private BigDecimal montoDetallesCancelados = new BigDecimal("0.00");
+    private int descuentosAplicados;
+    private BigDecimal totalDescuentos = new BigDecimal("0.00");
+    private int cortesiasAplicadas;
+    private BigDecimal totalCortesias = new BigDecimal("0.00");
     // Solo los pedidos PAGADO del periodo
     private List<Pedido> pedidos = new ArrayList<>();
 
@@ -66,11 +87,78 @@ public class ReporteVentas {
             if (pedido.getEstado() == EstadoPedido.PAGADO) {
                 pedidos.add(pedido);
                 totalVendido = totalVendido.add(pedido.calcularTotal());
+                if (pedido.getDescuento() != null && pedido.getDescuento().signum() > 0) {
+                    descuentosAplicados++;
+                    totalDescuentos = totalDescuentos.add(pedido.getDescuento());
+                }
+                for (DetallePedido d : pedido.getDetalles()) {
+                    if (d.getEstadoPreparacion() == EstadoPreparacion.CANCELADO) {
+                        detallesCancelados++;
+                        montoDetallesCancelados = montoDetallesCancelados.add(d.calcularImporte());
+                    } else if (d.isCortesia()) {
+                        cortesiasAplicadas++;
+                        totalCortesias = totalCortesias.add(valorBrutoDetalle(d));
+                    }
+                }
             } else if (pedido.getEstado() == EstadoPedido.ABIERTO || pedido.getEstado() == EstadoPedido.POR_COBRAR) {
                 pedidosSinCobrar++;
+                totalSinCobrar = totalSinCobrar.add(pedido.calcularTotal());
+                for (DetallePedido d : pedido.getDetalles()) {
+                    if (d.getEstadoPreparacion() == EstadoPreparacion.CANCELADO) {
+                        detallesCancelados++;
+                        montoDetallesCancelados = montoDetallesCancelados.add(d.calcularImporte());
+                    }
+                }
+            } else if (pedido.getEstado() == EstadoPedido.CANCELADO) {
+                pedidosCancelados++;
+                BigDecimal montoPedido = new BigDecimal("0.00");
+                for (DetallePedido d : pedido.getDetalles()) {
+                    montoPedido = montoPedido.add(d.calcularImporte());
+                }
+                montoPedidosCancelados = montoPedidosCancelados.add(montoPedido);
+                Map<String, Object> inc = new LinkedHashMap<>();
+                inc.put("folio", pedido.getFolio());
+                inc.put("destino", destino(pedido));
+                Cancelacion c = pedido.getCancelacion();
+                LocalDateTime fechaCanc = (c != null && c.getFecha() != null)
+                        ? c.getFecha() : pedido.getFechaApertura();
+                inc.put("fecha", fechaCanc == null ? "" : fechaCanc.format(FECHA_HORA));
+                inc.put("motivo", c != null && c.getMotivo() != null ? c.getMotivo() : "");
+                inc.put("autorizadaPor", c != null && c.getAutorizadaPor() != null ? c.getAutorizadaPor() : "");
+                inc.put("monto", montoPedido);
+                listaCancelados.add(inc);
             }
         }
         pedidosCobrados = pedidos.size();
+        Collections.reverse(listaCancelados);
+        if (listaCancelados.size() > MAX_INCIDENCIAS_CANCELADAS) {
+            listaCancelados = new ArrayList<>(listaCancelados.subList(0, MAX_INCIDENCIAS_CANCELADAS));
+        }
+    }
+
+    private BigDecimal valorBrutoDetalle(DetallePedido d) {
+        BigDecimal costoExtras = BigDecimal.ZERO;
+        for (DetalleExtra e : d.getExtras()) {
+            if (e.getCostoExtra() != null) {
+                costoExtras = costoExtras.add(e.getCostoExtra());
+            }
+        }
+        return Dinero.redondear(d.getPrecioUnitario().add(costoExtras).multiply(d.getCantidad()));
+    }
+
+    private String destino(Pedido pedido) {
+        if (pedido instanceof PedidoLocal) {
+            return "Mesa " + ((PedidoLocal) pedido).getMesa().getNumero();
+        }
+        if (pedido instanceof PedidoParaLlevar) {
+            return "Para llevar: " + ((PedidoParaLlevar) pedido).getNombreCliente();
+        }
+        if (pedido instanceof PedidoDomicilio) {
+            PedidoDomicilio dom = (PedidoDomicilio) pedido;
+            String cliente = dom.getDatosEntrega() == null ? "" : dom.getDatosEntrega().getNombreCliente();
+            return "A domicilio: " + cliente;
+        }
+        return "Pedido " + pedido.getFolio();
     }
 
     public static boolean coincideOrigen(Pedido pedido, String origen) {
@@ -261,6 +349,46 @@ public class ReporteVentas {
 
     public int getPedidosSinCobrar() {
         return pedidosSinCobrar;
+    }
+
+    public BigDecimal getTotalSinCobrar() {
+        return totalSinCobrar;
+    }
+
+    public int getPedidosCancelados() {
+        return pedidosCancelados;
+    }
+
+    public BigDecimal getMontoPedidosCancelados() {
+        return montoPedidosCancelados;
+    }
+
+    public List<Map<String, Object>> getListaCancelados() {
+        return listaCancelados;
+    }
+
+    public int getDetallesCancelados() {
+        return detallesCancelados;
+    }
+
+    public BigDecimal getMontoDetallesCancelados() {
+        return montoDetallesCancelados;
+    }
+
+    public int getDescuentosAplicados() {
+        return descuentosAplicados;
+    }
+
+    public BigDecimal getTotalDescuentos() {
+        return totalDescuentos;
+    }
+
+    public int getCortesiasAplicadas() {
+        return cortesiasAplicadas;
+    }
+
+    public BigDecimal getTotalCortesias() {
+        return totalCortesias;
     }
 
     public List<Pedido> getPedidos() {
