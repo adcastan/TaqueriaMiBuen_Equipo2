@@ -59,6 +59,12 @@ public class CajaService implements ICajaService {
         return pagoDAO.totalPorMetodo(idCaja, metodo);
     }
 
+    // Cuantos pagos lleva la caja con un metodo de pago
+    @Override
+    public int obtenerConteoCobrado(int idCaja, MetodoPago metodo) {
+        return pagoDAO.contarPorMetodo(idCaja, metodo);
+    }
+
     /**
      * Cierra la caja y genera el corte. Al efectivo esperado solo se le suman
      * los cobros en efectivo; tarjeta y transferencia no entran al cajon pero

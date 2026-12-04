@@ -18,6 +18,9 @@ public interface ICobroService {
     // Obtiene una lista de pedidos que ya pidieron la cuenta y esperan el cobro.
     public List<Pedido> obtenerPedidosPorCobrar();
 
+    // Obtiene los pedidos actualmente ABIERTO (en consumo), con detalles cargados.
+    public List<Pedido> listarPedidosAbiertos();
+
     // Cobra el pedido completo, lo deja PAGADO, libera la mesa si toca y regresa el cambio.
     public ResultadoCobro cobrarPedido(int idPedido, String metodo, BigDecimal montoRecibido, Usuario cajero);
 }

@@ -226,6 +226,32 @@ public class PedidoService implements IPedidoService {
         }
     }
 
+    /**
+     * Reabre una cuenta que estaba por cobrar para seguir agregando o
+     * ajustando productos; la mesa vuelve a ocupada.
+     */
+    @Override
+    public Pedido reabrirPedido(int idPedido, Usuario usuario) {
+        try {
+            return pedidoDAO.reabrirPedido(idPedido, usuario);
+        } catch (RuntimeException e) {
+            throw traducir(e);
+        }
+    }
+
+    /**
+     * Marca como listos los productos pendientes en cocina del pedido para
+     * limpiar el monitor al recoger la orden en barra.
+     */
+    @Override
+    public Pedido marcarEntregadoCocina(int idPedido, Usuario usuario) {
+        try {
+            return pedidoDAO.marcarEntregadoCocina(idPedido, usuario);
+        } catch (RuntimeException e) {
+            throw traducir(e);
+        }
+    }
+
     // Version corta: quien autoriza es el mismo que queda anotado
     @Override
     public void cancelarPedido(int idPedido, String motivo, Usuario autoriza) {

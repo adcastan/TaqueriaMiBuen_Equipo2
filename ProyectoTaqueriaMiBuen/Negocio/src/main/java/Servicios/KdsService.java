@@ -75,8 +75,8 @@ public class KdsService implements IKdsService {
     public int cambiarEstadoComanda(int idPedido, int ronda, String estado) {
         EstadoPreparacion nuevo;
         try {
-            nuevo = EstadoPreparacion.valueOf(estado);
-        } catch (IllegalArgumentException | NullPointerException e) {
+            nuevo = EstadoPreparacion.valueOf(estado == null ? "" : estado.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
             throw new NegocioException("Estado no valido: " + estado);
         }
         try {
@@ -86,6 +86,34 @@ public class KdsService implements IKdsService {
             Throwable causa = e.getCause();
             if (causa instanceof IllegalStateException || causa instanceof IllegalArgumentException) {
                 throw new NegocioException(causa.getMessage());
+            }
+            throw e;
+        }
+    }
+
+    // Regresa un detalle LISTO de parrilla a EN_PREPARACION (deshacer toque accidental)
+    @Override
+    public void deshacerDetalle(int idDetalle) {
+        try {
+            kdsDAO.deshacerDetalle(idDetalle);
+        } catch (RuntimeException e) {
+            Throwable causa = e.getCause();
+            if (causa instanceof IllegalStateException || causa instanceof IllegalArgumentException) {
+                throw new NegocioException(causa.getMessage(), e);
+            }
+            throw e;
+        }
+    }
+
+    // Regresa a EN_PREPARACION todos los detalles LISTO de parrilla de una comanda
+    @Override
+    public int deshacerComanda(int idPedido, int ronda) {
+        try {
+            return kdsDAO.deshacerComanda(idPedido, ronda);
+        } catch (RuntimeException e) {
+            Throwable causa = e.getCause();
+            if (causa instanceof IllegalStateException || causa instanceof IllegalArgumentException) {
+                throw new NegocioException(causa.getMessage(), e);
             }
             throw e;
         }

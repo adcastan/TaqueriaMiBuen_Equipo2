@@ -20,6 +20,7 @@ import IAccesoDatos.IPedidoDAO;
 import IServicios.ICajaService;
 import IServicios.ICobroService;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -41,6 +42,9 @@ import java.util.List;
  */
 public class CobroService implements ICobroService {
 
+    private static final BigDecimal EFECTIVO_EXCEDENTE_MAXIMO = new BigDecimal("10000.00");
+    private static final BigDecimal EFECTIVO_MAXIMO_ABSOLUTO = new BigDecimal("99999.99");
+
     private final IPedidoDAO pedidoDAO = new PedidoDAO();
     private final IPagoDAO pagoDAO = new PagoDAO();
     private final ICuentaDAO cuentaDAO = new CuentaDAO();
@@ -50,6 +54,18 @@ public class CobroService implements ICobroService {
     @Override
     public List<Pedido> obtenerPedidosPorCobrar() {
         return pedidoDAO.listarPorCobrar();
+    }
+
+    // Pedidos que siguen abiertos (consumo en curso), con detalles y extras cargados
+    @Override
+    public List<Pedido> listarPedidosAbiertos() {
+        List<Pedido> abiertos = new ArrayList<>();
+        for (Pedido p : pedidoDAO.listarActivos()) {
+            if (p.getEstado() == EstadoPedido.ABIERTO) {
+                abiertos.add(p);
+            }
+        }
+        return abiertos;
     }
 
     /**
@@ -91,9 +107,16 @@ public class CobroService implements ICobroService {
                 throw new NegocioException("Abre la caja antes de cobrar");
             }
             if (metodoPago == MetodoPago.EFECTIVO) {
+                if (montoRecibido == null) {
+                    throw new NegocioException("Indica con cuanto efectivo paga el cliente");
+                }
                 recibido = Dinero.redondear(montoRecibido);
                 if (recibido.compareTo(total) < 0) {
                     throw new NegocioException("El efectivo recibido no alcanza para el total de $" + total);
+                }
+                if (recibido.compareTo(total.add(EFECTIVO_EXCEDENTE_MAXIMO)) > 0
+                        || recibido.compareTo(EFECTIVO_MAXIMO_ABSOLUTO) > 0) {
+                    throw new NegocioException("El efectivo recibido parece demasiado alto. Verifica la cantidad.");
                 }
             }
         }
@@ -102,8 +125,8 @@ public class CobroService implements ICobroService {
         try {
             pagoDAO.registrarPago(pago);
         } catch (RuntimeException e) {
-            // El DAO avisa con IllegalStateException si otro cajero ya lo cobro
-            if (e.getCause() instanceof IllegalStateException) {
+            // El DAO avisa con IllegalStateException/IllegalArgumentException si otro cajero ya lo cobro o cerro la caja
+            if (e.getCause() instanceof IllegalStateException || e.getCause() instanceof IllegalArgumentException) {
                 throw new NegocioException(e.getCause().getMessage());
             }
             throw e;

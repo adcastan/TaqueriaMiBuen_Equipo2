@@ -24,6 +24,9 @@ public interface ICajaService {
     // Obtiene el total cobrado en la caja con un metodo (EFECTIVO, TARJETA o TRANSFERENCIA).
     public BigDecimal obtenerTotalCobrado(int idCaja, MetodoPago metodo);
 
+    // Obtiene el numero de pagos cobrados en la caja con un metodo (EFECTIVO, TARJETA o TRANSFERENCIA).
+    public int obtenerConteoCobrado(int idCaja, MetodoPago metodo);
+
     // Cierra la caja abierta y genera el corte con el efectivo contado.
     public Corte cerrarCaja(Usuario quienCierra, BigDecimal efectivoContado);
 

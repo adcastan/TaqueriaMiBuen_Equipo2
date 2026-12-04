@@ -41,6 +41,12 @@ public interface IPedidoService {
     // Igual, anotando quien lo cerro.
     public Pedido cerrarPedido(int idPedido, Usuario usuario);
 
+    // Reabre una cuenta POR_COBRAR para volverla a ABIERTO.
+    public Pedido reabrirPedido(int idPedido, Usuario usuario);
+
+    // Marca como LISTO todo lo pendiente en cocina de un pedido (despacho desde el mesero).
+    public Pedido marcarEntregadoCocina(int idPedido, Usuario usuario);
+
     // Cancela el pedido, debe autorizar un cajero o administrador.
     public void cancelarPedido(int idPedido, String motivo, Usuario autoriza);
 
