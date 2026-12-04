@@ -21,6 +21,9 @@ public interface IIngredienteExtraDAO {
     // Extra por su id o null.
     public IngredienteExtra buscarPorId(int idExtra);
 
+    // Extra activo con el mismo nombre (ignorando mayusculas y espacios), o null.
+    public IngredienteExtra buscarActivoPorNombre(String nombre);
+
     // Todos los extras en orden alfabetico.
     public List<IngredienteExtra> listar();
 }

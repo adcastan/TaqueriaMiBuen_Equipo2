@@ -51,7 +51,7 @@ public class CategoriaDAO implements ICategoriaDAO {
     public List<Categoria> listar() {
         EntityManager em = JPAUtil.obtenerEntityManager();
         try {
-            return em.createQuery("SELECT c FROM Categoria c ORDER BY c.orden", Categoria.class)
+            return em.createQuery("SELECT c FROM Categoria c WHERE c.activo = true ORDER BY c.orden", Categoria.class)
                     .getResultList();
         } finally {
             em.close();

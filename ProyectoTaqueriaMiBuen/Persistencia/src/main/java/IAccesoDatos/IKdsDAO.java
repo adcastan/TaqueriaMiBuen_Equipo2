@@ -30,4 +30,10 @@ public interface IKdsDAO {
 
     // Avanza todos los productos de una comanda (pedido + ronda) de un solo toque
     public int cambiarEstadoComanda(int idPedido, int ronda, EstadoPreparacion nuevo);
+
+    // Regresa un detalle LISTO de parrilla a EN_PREPARACION (deshacer toque accidental)
+    public void deshacerDetalle(int idDetalle);
+
+    // Regresa a EN_PREPARACION todos los detalles LISTO de parrilla de una comanda
+    public int deshacerComanda(int idPedido, int ronda);
 }

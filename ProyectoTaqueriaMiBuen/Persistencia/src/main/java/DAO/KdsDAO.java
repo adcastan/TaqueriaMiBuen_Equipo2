@@ -6,8 +6,11 @@ import Enums.EstadoPreparacion;
 import jakarta.persistence.LockModeType;
 import Entidades.DetallePedido;
 import Entidades.Pedido;
+import Entidades.PedidoLocal;
 import IAccesoDatos.IKdsDAO;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,17 +29,32 @@ public class KdsDAO implements IKdsDAO{
     public List<DetallePedido> consultarPendientes() {
         EntityManager em = JPAUtil.obtenerEntityManager();
         try {
+            LocalDateTime limitePagado = LocalDateTime.now().minusHours(4);
             List<DetallePedido> pendientes = em.createQuery(
-                    "SELECT d FROM DetallePedido d WHERE d.estadoPreparacion IN (:pendiente, :enPreparacion) "
-                    + "AND d.pedido.estado <> :cancelado ORDER BY d.ordenColaPedido", DetallePedido.class)
+                    "SELECT d FROM DetallePedido d "
+                    + "WHERE d.estadoPreparacion IN (:pendiente, :enPreparacion) "
+                    + "AND d.pedido.estado <> :cancelado "
+                    + "ORDER BY d.ordenColaPedido", DetallePedido.class)
                     .setParameter("pendiente", EstadoPreparacion.PENDIENTE)
                     .setParameter("enPreparacion", EstadoPreparacion.EN_PREPARACION)
                     .setParameter("cancelado", EstadoPedido.CANCELADO)
                     .getResultList();
+            List<DetallePedido> resultado = new ArrayList<>();
             for (DetallePedido detalle : pendientes) {
+                Pedido pedido = detalle.getPedido();
+                if (pedido.getEstado() == EstadoPedido.PAGADO) {
+                    if (pedido instanceof PedidoLocal) {
+                        continue;
+                    }
+                    if (pedido.getFechaApertura() != null
+                            && pedido.getFechaApertura().isBefore(limitePagado)) {
+                        continue;
+                    }
+                }
                 detalle.getExtras().size();
+                resultado.add(detalle);
             }
-            return pendientes;
+            return resultado;
         } finally {
             em.close();
         }
@@ -128,6 +146,89 @@ public class KdsDAO implements IKdsDAO{
                 em.getTransaction().rollback();
             }
             throw new RuntimeException("No se pudo cambiar la comanda: " + e.getMessage(), e);
+        } finally {
+            em.close();
+        }
+    }
+
+    /**
+     * Regresa un detalle LISTO que pasa por parrilla a EN_PREPARACION para
+     * deshacer un toque accidental. No aplica si el pedido fue cancelado o si
+     * es comedor ya pagado.
+     */
+    @Override
+    public void deshacerDetalle(int idDetalle) {
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            em.getTransaction().begin();
+            DetallePedido detalle = em.find(DetallePedido.class, idDetalle, LockModeType.PESSIMISTIC_WRITE);
+            if (detalle == null) {
+                throw new IllegalArgumentException("No existe el producto " + idDetalle + " en la cola");
+            }
+            Pedido pedido = detalle.getPedido();
+            if (pedido.getEstado() == EstadoPedido.CANCELADO
+                    || detalle.getEstadoPreparacion() == EstadoPreparacion.CANCELADO) {
+                throw new IllegalStateException("Ese producto fue cancelado, no se puede regresar a parrilla");
+            }
+            if (pedido instanceof PedidoLocal && pedido.getEstado() == EstadoPedido.PAGADO) {
+                throw new IllegalStateException("La cuenta de esa mesa ya fue pagada");
+            }
+            if (detalle.getProducto() == null || !detalle.getProducto().isPasaPorParrilla()) {
+                throw new IllegalStateException("Ese producto no pasa por parrilla");
+            }
+            if (detalle.getEstadoPreparacion() != EstadoPreparacion.LISTO) {
+                throw new IllegalStateException("Solo se puede deshacer un producto marcado como listo");
+            }
+            detalle.regresarAParrilla();
+            em.getTransaction().commit();
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("No se pudo deshacer el detalle: " + e.getMessage(), e);
+        } finally {
+            em.close();
+        }
+    }
+
+    /**
+     * Regresa a EN_PREPARACION todos los detalles LISTO que pasan por parrilla
+     * de una comanda (pedido + ronda). Regresa cuantos productos se regresaron.
+     */
+    @Override
+    public int deshacerComanda(int idPedido, int ronda) {
+        EntityManager em = JPAUtil.obtenerEntityManager();
+        try {
+            em.getTransaction().begin();
+            Pedido pedido = em.find(Pedido.class, idPedido, LockModeType.PESSIMISTIC_WRITE);
+            if (pedido == null || pedido.getEstado() == EstadoPedido.CANCELADO) {
+                throw new IllegalStateException("Esa comanda ya no existe o se cancelo");
+            }
+            if (pedido instanceof PedidoLocal && pedido.getEstado() == EstadoPedido.PAGADO) {
+                throw new IllegalStateException("La cuenta de esa mesa ya fue pagada");
+            }
+            int cambiados = 0;
+            for (DetallePedido d : pedido.getDetalles()) {
+                if (d.getRonda() != ronda) {
+                    continue;
+                }
+                if (d.getEstadoPreparacion() == EstadoPreparacion.LISTO
+                        && d.getProducto() != null
+                        && d.getProducto().isPasaPorParrilla()) {
+                    d.regresarAParrilla();
+                    cambiados++;
+                }
+            }
+            if (cambiados == 0) {
+                throw new IllegalStateException("No hay productos de parrilla listos para deshacer en esa comanda");
+            }
+            em.getTransaction().commit();
+            return cambiados;
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("No se pudo deshacer la comanda: " + e.getMessage(), e);
         } finally {
             em.close();
         }

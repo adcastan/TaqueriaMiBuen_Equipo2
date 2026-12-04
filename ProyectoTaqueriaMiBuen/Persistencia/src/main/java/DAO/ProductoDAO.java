@@ -40,7 +40,7 @@ public class ProductoDAO implements IProductoDAO {
         EntityManager em = JPAUtil.obtenerEntityManager();
         try {
             List<Producto> lista = em.createQuery(
-                    "SELECT p FROM Producto p WHERE p.nombre = :nombre", Producto.class)
+                    "SELECT p FROM Producto p WHERE p.nombre = :nombre AND p.activo = true", Producto.class)
                     .setParameter("nombre", nombre)
                     .getResultList();
             return lista.isEmpty() ? null : lista.get(0);
@@ -57,7 +57,7 @@ public class ProductoDAO implements IProductoDAO {
         EntityManager em = JPAUtil.obtenerEntityManager();
         try {
             List<Producto> lista = em.createQuery(
-                    "SELECT p FROM Producto p WHERE p.nombre = :nombre", Producto.class)
+                    "SELECT p FROM Producto p WHERE p.nombre = :nombre AND p.activo = true", Producto.class)
                     .setParameter("nombre", nombre)
                     .getResultList();
             if (lista.isEmpty()) {
