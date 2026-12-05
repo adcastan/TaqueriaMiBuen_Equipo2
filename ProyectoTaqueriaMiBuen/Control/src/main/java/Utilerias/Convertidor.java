@@ -66,13 +66,21 @@ public class Convertidor {
         if (cuentas != null && !cuentas.isEmpty()) {
             Pedido ultima = cuentas.get(cuentas.size() - 1);
             BigDecimal total = BigDecimal.ZERO;
+            int pendientesCocina = 0;
+            int listosCocina = 0;
             for (Pedido p : cuentas) {
                 total = total.add(p.calcularTotal());
+                int[] conteo = contarParrilla(p);
+                pendientesCocina += conteo[0];
+                listosCocina += conteo[1];
             }
             m.put("idPedido", ultima.getIdPedido());
             m.put("estadoPedido", ultima.getEstado().name());
             m.put("cuentas", cuentas.size());
             m.put("total", total);
+            m.put("pendientesCocina", pendientesCocina);
+            m.put("listosCocina", listosCocina);
+            m.put("totalParrilla", pendientesCocina + listosCocina);
         }
         return m;
     }
@@ -185,8 +193,14 @@ public class Convertidor {
         m.put("detalles", detalles);
         m.put("subtotal", pedido.calcularSubtotal());
         m.put("descuento", pedido.getDescuento());
+        if (pedido.getMotivoDescuento() != null) {
+            m.put("motivoDescuento", pedido.getMotivoDescuento());
+        }
+        int[] conteoParrilla = contarParrilla(pedido);
         m.put("total", pedido.calcularTotal());
-        m.put("pendientesCocina", pedido.productosPendientesEnCocina());
+        m.put("pendientesCocina", conteoParrilla[0]);
+        m.put("listosCocina", conteoParrilla[1]);
+        m.put("totalParrilla", conteoParrilla[0] + conteoParrilla[1]);
         m.put("rondas", pedido.siguienteRonda() - 1);
         // Trazabilidad (requisito 3.6): quien lo abrio y quien le movio al ultimo
         m.put("abiertoPor", pedido.getUsuario() == null ? null : pedido.getUsuario().getNombre());
@@ -219,6 +233,9 @@ public class Convertidor {
         m.put("extras", extras);
         m.put("importe", detalle.calcularImporte());
         m.put("cortesia", detalle.isCortesia());
+        if (detalle.getCortesiaPara() != null) {
+            m.put("cortesiaPara", detalle.getCortesiaPara());
+        }
         m.put("unidadVenta", detalle.getProducto().getUnidadVenta().name());
         return m;
     }
@@ -230,6 +247,7 @@ public class Convertidor {
         Map<String, Object> m = detalle(detalle);
         // Con esto el monitor junta los productos de la misma comanda (pedido + ronda)
         m.put("idPedido", detalle.getPedido().getIdPedido());
+        m.put("estadoPedido", detalle.getPedido().getEstado().name());
         m.put("canal", detalle.getPedido().getCanal().name());
         // Minutos desde que se mando a cocina; el monitor cambia de color con esto
         m.put("minutosEspera", detalle.getFechaEnvio() == null ? 0
@@ -256,6 +274,24 @@ public class Convertidor {
             piezas.add(pieza.getCantidad() + " x " + pieza.getComponente().getNombre());
         }
         return piezas;
+    }
+
+    // Cuenta detalles que pasan por parrilla: [0] pendientes (PENDIENTE/EN_PREPARACION), [1] listos (LISTO)
+    private static int[] contarParrilla(Pedido pedido) {
+        int pendientes = 0;
+        int listos = 0;
+        if (pedido != null && pedido.getDetalles() != null) {
+            for (DetallePedido d : pedido.getDetalles()) {
+                if (d.getProducto() != null && d.getProducto().isPasaPorParrilla()) {
+                    if (d.estaPendienteEnCocina()) {
+                        pendientes++;
+                    } else if (d.isListo()) {
+                        listos++;
+                    }
+                }
+            }
+        }
+        return new int[]{pendientes, listos};
     }
 
     // LOCAL, LLEVAR o DOMICILIO, igual que en PedidoDTO

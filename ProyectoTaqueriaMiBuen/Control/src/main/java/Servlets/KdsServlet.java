@@ -15,12 +15,16 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Peticiones del monitor de cocina (kds.js):
  *   GET  /api/kds?terminal=1: cola de detalles pendientes (tambien registra el latido)
  *   POST /api/kds/detalles/{idDetalle}/listo: el cocinero marca un detalle como listo
+ *   POST /api/kds/detalles/{idDetalle}/deshacer: regresa un detalle listo a parrilla
  *   POST /api/kds/comandas/{idPedido}/{ronda}/estado {estado}: empieza o termina toda una comanda
+ *   POST /api/kds/comandas/{idPedido}/{ronda}/deshacer: regresa una comanda lista a parrilla
  *   GET  /api/kds/productos: productos de parrilla con su disponibilidad
  *   POST /api/kds/productos/{idProducto}/disponible {disponible}: se agoto o ya hay (RN-05)
  *
@@ -29,6 +33,7 @@ import java.util.Map;
 @WebServlet(urlPatterns = {"/api/kds", "/api/kds/*"})
 public class KdsServlet extends HttpServlet {
 
+    private static final Logger LOG = Logger.getLogger(KdsServlet.class.getName());
     private final KdsService kdsService = new KdsService();
     private final MenuService menuService = new MenuService();
 
@@ -59,8 +64,11 @@ public class KdsServlet extends HttpServlet {
             Json.enviar(resp, 200, cola);
         } catch (NumberFormatException e) {
             Json.error(resp, 400, "La terminal debe ser un numero");
+        } catch (IllegalArgumentException e) {
+            Json.error(resp, 400, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo cargar la cola: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al cargar la cola de cocina", e);
+            Json.error(resp, 500, "No se pudo cargar la cola de cocina. Intenta de nuevo.");
         }
     }
 
@@ -77,18 +85,31 @@ public class KdsServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String ruta = req.getPathInfo();
         String[] partes = ruta == null ? new String[0] : ruta.split("/");
-        // "/comandas/8/1/estado": toda la comanda de un toque
-        if (partes.length == 5 && partes[1].equals("comandas") && partes[4].equals("estado")) {
+        // "/comandas/8/1/estado" o "/comandas/8/1/deshacer": toda la comanda de un toque
+        if (partes.length == 5 && partes[1].equals("comandas")
+                && (partes[4].equals("estado") || partes[4].equals("deshacer"))) {
             try {
-                NuevoEstado datos = Json.leer(req, NuevoEstado.class);
-                kdsService.cambiarEstadoComanda(Integer.parseInt(partes[2]), Integer.parseInt(partes[3]), datos.estado);
+                int idPedido = Integer.parseInt(partes[2]);
+                int ronda = Integer.parseInt(partes[3]);
+                if (partes[4].equals("deshacer")) {
+                    kdsService.deshacerComanda(idPedido, ronda);
+                } else {
+                    NuevoEstado datos = Json.leer(req, NuevoEstado.class);
+                    if (datos == null) {
+                        throw new IllegalArgumentException("Indica el nuevo estado de la comanda");
+                    }
+                    kdsService.cambiarEstadoComanda(idPedido, ronda, datos.estado);
+                }
                 resp.setStatus(204);
             } catch (NumberFormatException e) {
                 Json.error(resp, 400, "La comanda trae un numero no valido");
+            } catch (IllegalArgumentException e) {
+                Json.error(resp, 400, e.getMessage());
             } catch (NegocioException e) {
                 Json.error(resp, 409, e.getMessage());
             } catch (RuntimeException e) {
-                Json.error(resp, 500, "No se pudo cambiar la comanda: " + e.getMessage());
+                LOG.log(Level.SEVERE, "Error inesperado al cambiar estado de la comanda", e);
+                Json.error(resp, 500, "No se pudo cambiar la comanda. Intenta de nuevo.");
             }
             return;
         }
@@ -98,7 +119,7 @@ public class KdsServlet extends HttpServlet {
             return;
         }
         if (partes.length != 4 || !partes[1].equals("detalles")
-                || !(partes[3].equals("listo") || partes[3].equals("estado"))) {
+                || !(partes[3].equals("listo") || partes[3].equals("estado") || partes[3].equals("deshacer"))) {
             Json.error(resp, 404, "Ruta no encontrada");
             return;
         }
@@ -106,18 +127,26 @@ public class KdsServlet extends HttpServlet {
             int idDetalle = Integer.parseInt(partes[2]);
             if (partes[3].equals("listo")) {
                 kdsService.marcarListo(idDetalle);
+            } else if (partes[3].equals("deshacer")) {
+                kdsService.deshacerDetalle(idDetalle);
             } else {
                 NuevoEstado datos = Json.leer(req, NuevoEstado.class);
+                if (datos == null) {
+                    throw new IllegalArgumentException("Indica el nuevo estado del producto");
+                }
                 kdsService.cambiarEstado(idDetalle, datos.estado);
             }
             resp.setStatus(204);
         } catch (NumberFormatException e) {
             Json.error(resp, 400, "El id del detalle no es un numero");
-        } catch (NegocioException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
+            Json.error(resp, 400, e.getMessage());
+        } catch (NegocioException e) {
             // Por ejemplo: el mesero lo quito justo antes de que el cocinero le picara
             Json.error(resp, 409, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo cambiar el estado: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al cambiar el estado del detalle", e);
+            Json.error(resp, 500, "No se pudo cambiar el estado. Intenta de nuevo.");
         }
     }
 
@@ -137,10 +166,13 @@ public class KdsServlet extends HttpServlet {
             resp.setStatus(204);
         } catch (NumberFormatException e) {
             Json.error(resp, 400, "El id del producto no es un numero");
+        } catch (IllegalArgumentException e) {
+            Json.error(resp, 400, e.getMessage());
         } catch (NegocioException e) {
             Json.error(resp, 404, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo cambiar el producto: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al cambiar disponibilidad del producto", e);
+            Json.error(resp, 500, "No se pudo cambiar el producto. Intenta de nuevo.");
         }
     }
 }

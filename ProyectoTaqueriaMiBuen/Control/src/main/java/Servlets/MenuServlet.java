@@ -18,6 +18,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Rutas del menu (consulta en toma de pedidos y administracion CU-01):
@@ -36,6 +38,7 @@ import java.util.Map;
 @WebServlet(urlPatterns = {"/api/menu", "/api/menu/*"})
 public class MenuServlet extends HttpServlet {
 
+    private static final Logger LOG = Logger.getLogger(MenuServlet.class.getName());
     private final IMenuService menuService = new MenuService();
 
     private static class NuevaCategoria {
@@ -82,7 +85,8 @@ public class MenuServlet extends HttpServlet {
             }
             Json.error(resp, 404, "Ruta no encontrada");
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo cargar el menu: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al cargar el menu", e);
+            Json.error(resp, 500, "No se pudo cargar el menu. Intenta de nuevo.");
         }
     }
 
@@ -109,6 +113,9 @@ public class MenuServlet extends HttpServlet {
             }
             if ("/categorias".equals(ruta)) {
                 NuevaCategoria datos = Json.leer(req, NuevaCategoria.class);
+                if (datos == null) {
+                    throw new IllegalArgumentException("Faltan los datos de la categoria");
+                }
                 int orden = datos.orden == null ? menuService.obtenerCategorias().size() + 1 : datos.orden;
                 Categoria creada = menuService.registrarCategoria(datos.nombre, orden);
                 Json.enviar(resp, 201, Convertidor.categoriaResumen(creada));
@@ -116,6 +123,9 @@ public class MenuServlet extends HttpServlet {
             }
             if ("/extras".equals(ruta)) {
                 NuevoExtra datos = Json.leer(req, NuevoExtra.class);
+                if (datos == null) {
+                    throw new IllegalArgumentException("Faltan los datos del extra");
+                }
                 IngredienteExtra creado = menuService.registrarExtra(datos.nombre, datos.precio);
                 Json.enviar(resp, 201, Convertidor.extra(creado));
                 return;
@@ -126,7 +136,8 @@ public class MenuServlet extends HttpServlet {
         } catch (NegocioException | IllegalArgumentException e) {
             Json.error(resp, 400, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo guardar en el menu: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al guardar en el menu", e);
+            Json.error(resp, 500, "No se pudo guardar en el menu. Intenta de nuevo.");
         }
     }
 
@@ -148,7 +159,8 @@ public class MenuServlet extends HttpServlet {
         } catch (NegocioException | IllegalArgumentException e) {
             Json.error(resp, 400, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo actualizar el producto: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al actualizar el producto", e);
+            Json.error(resp, 500, "No se pudo actualizar el producto. Intenta de nuevo.");
         }
     }
 
@@ -169,7 +181,8 @@ public class MenuServlet extends HttpServlet {
         } catch (NegocioException e) {
             Json.error(resp, 409, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo eliminar el producto: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al eliminar el producto", e);
+            Json.error(resp, 500, "No se pudo eliminar el producto. Intenta de nuevo.");
         }
     }
 }

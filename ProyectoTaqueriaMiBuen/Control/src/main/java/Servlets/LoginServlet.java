@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /**
@@ -26,6 +28,7 @@ import java.util.stream.Collectors;
 @WebServlet(urlPatterns = {"/login", "/logout"})
 public class LoginServlet extends HttpServlet {
 
+    private static final Logger LOG = Logger.getLogger(LoginServlet.class.getName());
     private final AutenticacionService autenticacionService = new AutenticacionService();
 
     // Clase para leer el JSON que manda login.jsp
@@ -47,6 +50,9 @@ public class LoginServlet extends HttpServlet {
 
         try {
             DatosLogin datos = Json.leer(req, DatosLogin.class);
+            if (datos == null) {
+                throw new IllegalArgumentException("Ingresa tu PIN para continuar");
+            }
             Usuario usuario = autenticacionService.iniciarSesion(datos.pin);
             Set<Rol> roles = autenticacionService.obtenerRoles(usuario);
             // Los roles viajan como texto separado por comas ("CAJERO,MESERO"),
@@ -71,7 +77,8 @@ public class LoginServlet extends HttpServlet {
         } catch (NegocioException | IllegalArgumentException e) {
             Json.error(resp, 401, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "Error al iniciar sesion: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al iniciar sesion", e);
+            Json.error(resp, 500, "No se pudo iniciar sesion. Intenta de nuevo.");
         }
     }
 }

@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Peticiones del mapa de mesas (mesas.js):
@@ -27,6 +29,7 @@ import java.util.Map;
 @WebServlet(urlPatterns = {"/api/mesas", "/api/mesas/*"})
 public class MesaServlet extends HttpServlet {
 
+    private static final Logger LOG = Logger.getLogger(MesaServlet.class.getName());
     private final PedidoService pedidoService = new PedidoService();
 
     // GET /api/mesas: las 8 mesas con su color y, si tienen, la cuenta que llevan
@@ -45,7 +48,8 @@ public class MesaServlet extends HttpServlet {
             }
             Json.enviar(resp, 200, mesas);
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudieron cargar las mesas: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al cargar las mesas", e);
+            Json.error(resp, 500, "No se pudieron cargar las mesas. Intenta de nuevo.");
         }
     }
 
@@ -82,11 +86,14 @@ public class MesaServlet extends HttpServlet {
             doGet(req, resp);
         } catch (NumberFormatException e) {
             Json.error(resp, 400, "El id de la mesa no es un numero");
+        } catch (IllegalArgumentException e) {
+            Json.error(resp, 400, e.getMessage());
         } catch (NegocioException e) {
             // 409: otra persona ya ocupo la mesa o ya estaba junta
             Json.error(resp, 409, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo cambiar la mesa: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al actualizar la mesa", e);
+            Json.error(resp, 500, "No se pudo cambiar la mesa. Intenta de nuevo.");
         }
     }
 }

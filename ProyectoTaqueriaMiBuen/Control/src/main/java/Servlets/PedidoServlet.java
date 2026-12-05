@@ -21,6 +21,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Peticiones de pedidos que hace pedido.js:
@@ -34,6 +36,8 @@ import java.util.Map;
  *   POST /api/pedidos/{idPedido}/detalles/{idDetalle}/quitar: quita un producto (solo en cola)
  *   POST /api/pedidos/{idPedido}/detalles/{idDetalle}/cancelar: cancela un producto ya en preparacion (PIN de cajero)
  *   POST /api/pedidos/{idPedido}/cerrar: el cliente pide la cuenta
+ *   POST /api/pedidos/{idPedido}/reabrir: vuelve a abrir una cuenta por cobrar
+ *   POST /api/pedidos/{idPedido}/entregar: marca como listos los productos pendientes en cocina
  *   POST /api/pedidos/{idPedido}/mesa {idMesa}: pasa la cuenta a otra mesa libre (RN-12)
  *   POST /api/pedidos/{idPedido}/cancelar: cancela con motivo (y PIN si es mesero)
  *
@@ -47,6 +51,7 @@ import java.util.Map;
 @WebServlet(urlPatterns = {"/api/pedidos", "/api/pedidos/*"})
 public class PedidoServlet extends HttpServlet {
 
+    private static final Logger LOG = Logger.getLogger(PedidoServlet.class.getName());
     private final PedidoService pedidoService = new PedidoService();
     private final AutenticacionService autenticacionService = new AutenticacionService();
 
@@ -104,7 +109,8 @@ public class PedidoServlet extends HttpServlet {
         } catch (NegocioException e) {
             Json.error(resp, 404, e.getMessage());
         } catch (RuntimeException e) {
-            Json.error(resp, 500, "No se pudo consultar el pedido: " + e.getMessage());
+            LOG.log(Level.SEVERE, "Error inesperado al consultar pedidos", e);
+            Json.error(resp, 500, "No se pudo consultar el pedido. Intenta de nuevo.");
         }
     }
 
@@ -142,14 +148,16 @@ public class PedidoServlet extends HttpServlet {
         } catch (NegocioException | IllegalArgumentException e) {
             Json.error(resp, 400, e.getMessage());
         } catch (RuntimeException e) {
-           // Si la base no alcanzo a atender este envio por otro que llego al mismo tiempo,
-           // se le pide al mesero que vuelva a enviar en lugar de ensenarle el error de Hibernate.
+            // Si la base no alcanzo a atender este envio por otro que llego al mismo tiempo,
+            // se le pide al mesero que vuelva a enviar en lugar de ensenarle el error de Hibernate.
             if (esErrorDeadlock(e)) {
-                Json.error(resp, 503, "La cocina estaba recibiendo otro pedido, Toca <Enviar a cocina> otra vez.");
+                LOG.log(Level.WARNING, "Contencion temporal al enviar pedido a cocina", e);
+                Json.error(resp, 503, "La cocina estaba recibiendo otro pedido. Toca «Enviar a cocina» otra vez.");
             } else {
-                Json.error(resp, 500, "No se pudo completar la operacion: " + e.getMessage());
+                LOG.log(Level.SEVERE, "Error inesperado al procesar la operacion del pedido", e);
+                Json.error(resp, 500, "No se pudo completar la operacion. Intenta de nuevo.");
             }
-    }
+        }
     }
     // true si el error viene de un error deadlock de MySQL (deadlock o espera muy larga) (fix de ERR 1)
     private boolean esErrorDeadlock(Throwable e) {
@@ -174,6 +182,14 @@ public class PedidoServlet extends HttpServlet {
             case "cerrar":
                 Pedido cerrado = pedidoService.cerrarPedido(idPedido, usuario);
                 Json.enviar(resp, 200, Convertidor.pedido(pedidoService.obtenerPedido(cerrado.getIdPedido())));
+                break;
+            case "reabrir":
+                Pedido reabierto = pedidoService.reabrirPedido(idPedido, usuario);
+                Json.enviar(resp, 200, Convertidor.pedido(pedidoService.obtenerPedido(reabierto.getIdPedido())));
+                break;
+            case "entregar":
+                Pedido entregado = pedidoService.marcarEntregadoCocina(idPedido, usuario);
+                Json.enviar(resp, 200, Convertidor.pedido(entregado));
                 break;
             case "cancelar":
                 DatosCancelacion datos = Json.leer(req, DatosCancelacion.class);
