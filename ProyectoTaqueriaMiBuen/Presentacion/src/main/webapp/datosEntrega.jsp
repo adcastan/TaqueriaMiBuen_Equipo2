@@ -1,7 +1,7 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <%--
 Captura de los datos de entrega de un pedido a domicilio.
-Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a la toma de pedido.
+Si los datos son válidos se guardan en el navegador (sessionStorage) y se pasa a la toma de pedido.
 --%>
 <% request.setAttribute("seccion", "domicilio");%>
 <!DOCTYPE html>
@@ -9,9 +9,9 @@ Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Datos de entrega - Mi Buen</title>
+        <title>Datos de entrega - Taquería Mi Buen</title>
         <link rel="icon" href="assets/logo-mi-buen.png" type="image/png">
-        <link rel="stylesheet" href="estilos.css">
+        <link rel="stylesheet" href="estilos.css?v=9">
     </head>
     <body>
         <%@include file="WEB-INF/partes/encabezado.jspf" %>
@@ -39,44 +39,44 @@ Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a
                         <small class="form-error" id="errorNombre"></small>
                     </div>
                     <div class="field">
-                        <label for="telefono">Telefono (10 digitos) *</label>
+                        <label for="telefono">Teléfono (10 dígitos) *</label>
                         <input id="telefono" inputmode="numeric" maxlength="10">
                         <small class="form-error" id="errorTelefono"></small>
                     </div>
                     <div class="field wide">
-                        <label for="direccion">Direccion *</label>
+                        <label for="direccion">Dirección *</label>
                         <input id="direccion" maxlength="200">
                         <small class="form-error" id="errorDireccion"></small>
                     </div>
                     <div class="field wide">
                         <label for="referencias">Referencias</label>
-                        <textarea id="referencias" maxlength="200" placeholder="Ej. casa azul, porton negro"></textarea>
+                        <textarea id="referencias" maxlength="200" placeholder="Ej. casa azul, portón negro"></textarea>
                     </div>
                 </div>
                 <div class="form-grid">
-                    <%-- Por donde pidieron (lo de apps se captura como "para llevar") --%>
+                    <%-- Por dónde pidieron (lo de apps se captura como "para llevar") --%>
                     <div class="field">
-                        <label>Por donde llego *</label>
+                        <label>Por dónde llegó *</label>
                         <div class="custom-options">
-                            <button type="button" class="custom-option" data-canal="TELEFONO" onclick="elegirCanal('TELEFONO')">TELEFONO</button>
+                            <button type="button" class="custom-option" data-canal="TELEFONO" onclick="elegirCanal('TELEFONO')">TELÉFONO</button>
                             <button type="button" class="custom-option" data-canal="WHATSAPP" onclick="elegirCanal('WHATSAPP')">WHATSAPP</button>
                         </div>
                     </div>
-                    <%-- El envio no es fijo: depende de la zona. Botones rapidos para no teclear --%>
+                    <%-- El envío no es fijo: depende de la zona. Botones rápidos para no teclear --%>
                     <div class="field">
-                        <label for="costoEnvio">Costo de envio (segun la zona) *</label>
-                        <input id="costoEnvio" type="number" inputmode="decimal" min="0" max="500" step="1">
+                        <label for="costoEnvio">Costo de envío (según la zona) *</label>
+                        <input id="costoEnvio" type="number" inputmode="decimal" min="0" max="500" step="1" oninput="marcarEnvioActivo()">
                         <div class="custom-options">
-                            <button type="button" class="custom-option" onclick="ponerEnvio(20)">$20</button>
-                            <button type="button" class="custom-option" onclick="ponerEnvio(30)">$30</button>
-                            <button type="button" class="custom-option" onclick="ponerEnvio(40)">$40</button>
-                            <button type="button" class="custom-option" onclick="ponerEnvio(50)">$50</button>
+                            <button type="button" class="custom-option" data-envio="20" onclick="ponerEnvio(20)">$20</button>
+                            <button type="button" class="custom-option" data-envio="30" onclick="ponerEnvio(30)">$30</button>
+                            <button type="button" class="custom-option" data-envio="40" onclick="ponerEnvio(40)">$40</button>
+                            <button type="button" class="custom-option" data-envio="50" onclick="ponerEnvio(50)">$50</button>
                         </div>
                         <small class="form-error" id="errorEnvio"></small>
                     </div>
-                    <%-- Quien lo lleva: un empleado o un servicio de afuera (DiDi, Uber) --%>
+                    <%-- Quién lo lleva: un empleado o un servicio externo (DiDi, Uber) --%>
                     <div class="field">
-                        <label>Quien lo lleva *</label>
+                        <label>Quién lo lleva *</label>
                         <div class="custom-options">
                             <button type="button" class="custom-option" data-repartidor="PROPIO" onclick="elegirRepartidor('PROPIO')">EMPLEADO</button>
                             <button type="button" class="custom-option" data-repartidor="EXTERNO" onclick="elegirRepartidor('EXTERNO')">EXTERNO (DIDI, UBER)</button>
@@ -92,14 +92,19 @@ Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a
         </main>
 
         <%@include file="WEB-INF/partes/pie.jspf" %>
-        <script src="js/comun.js"></script>
+        <script src="js/comun.js?v=9"></script>
         <script>
-                // Si ya se habian capturado (por ejemplo al regresar) se vuelven a llenar
-                const guardados = JSON.parse(sessionStorage.getItem('datosEntrega') || 'null');
-                // Canal y repartidor elegidos (por defecto telefono y un empleado)
+                // Si ya se habían capturado (por ejemplo al regresar) se vuelven a llenar
+                let guardados = null;
+                try {
+                    guardados = JSON.parse(sessionStorage.getItem('datosEntrega') || 'null');
+                } catch (e) {
+                    guardados = null;
+                }
+                // Canal y repartidor elegidos (por defecto teléfono y un empleado)
                 let canal = 'TELEFONO';
                 let tipoRepartidor = 'PROPIO';
-                if (guardados) {
+                if (guardados && typeof guardados === 'object') {
                     for (const campo of ['nombreCliente', 'telefono', 'direccion', 'referencias', 'costoEnvio', 'repartidor']) {
                         document.getElementById(campo).value = guardados[campo] ?? '';
                     }
@@ -107,11 +112,20 @@ Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a
                     tipoRepartidor = guardados.tipoRepartidor || tipoRepartidor;
                 }
                 marcarElegidos();
+                marcarEnvioActivo();
 
-                // Prende el boton del canal y del repartidor que estan elegidos
+                // Prende el botón del canal y del repartidor que están elegidos
                 function marcarElegidos() {
                     document.querySelectorAll('[data-canal]').forEach(b => b.classList.toggle('active', b.dataset.canal === canal));
                     document.querySelectorAll('[data-repartidor]').forEach(b => b.classList.toggle('active', b.dataset.repartidor === tipoRepartidor));
+                }
+
+                // Prende el botón rápido del costo de envío si coincide con lo capturado
+                function marcarEnvioActivo() {
+                    const actual = valor('costoEnvio');
+                    document.querySelectorAll('[data-envio]').forEach(b => {
+                        b.classList.toggle('active', actual !== '' && Number(actual) === Number(b.dataset.envio));
+                    });
                 }
 
                 function elegirCanal(nuevo) {
@@ -124,30 +138,27 @@ Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a
                     marcarElegidos();
                 }
 
-                // Botones rapidos del envio
+                // Botones rápidos del envío
                 function ponerEnvio(monto) {
                     document.getElementById('costoEnvio').value = monto;
                     marcar('costoEnvio', 'errorEnvio', '');
+                    marcarEnvioActivo();
                 }
 
-                // Lo que escribio el usuario en un campo, sin espacios de sobra
+                // Lo que escribió el usuario en un campo, sin espacios de sobra
                 function valor(id) {
                     return document.getElementById(id).value.trim();
                 }
 
-                /**
-                 * Revisa los campos obligatorios y que el telefono tenga 10 digitos.
-                 * Es la misma regla que DatosEntrega.validar() en Java.
-                 */
-                // Pone en rojo el campo y su mensaje, o lo limpia si el mensaje viene vacio
+                // Pone en rojo el campo y su mensaje, o lo limpia si el mensaje viene vacío
                 function marcar(idCampo, idError, mensaje) {
                     document.getElementById(idError).textContent = mensaje;
                     document.getElementById(idCampo).closest('.field').classList.toggle('invalid', mensaje !== '');
                 }
 
                 /**
-                 * Revisa los campos obligatorios y que el telefono tenga 10 digitos.
-                 * Es la misma regla que DatosEntrega.validar() en Java (RN-06).
+                 * Revisa los campos obligatorios y que el teléfono tenga 10 dígitos.
+                 * Es la misma regla que DatosEntrega.validar() en Java.
                  */
                 function validar() {
                     let valido = true;
@@ -162,14 +173,14 @@ Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a
                         marcar('telefono', 'errorTelefono', 'Campo obligatorio');
                         valido = false;
                     } else if (!/^\d{10}$/.test(valor('telefono'))) {
-                        marcar('telefono', 'errorTelefono', 'Deben ser 10 numeros, sin espacios ni guiones');
+                        marcar('telefono', 'errorTelefono', 'Deben ser 10 números, sin espacios ni guiones');
                         valido = false;
                     }
                     if (valor('direccion') === '') {
                         marcar('direccion', 'errorDireccion', 'Campo obligatorio');
                         valido = false;
                     }
-                    // El envio es obligatorio (puede ser 0) y no mas de $500, igual que en Java
+                    // El envío es obligatorio (puede ser 0) y no más de $500, igual que en Java
                     marcar('costoEnvio', 'errorEnvio', '');
                     const envio = Number(valor('costoEnvio'));
                     if (valor('costoEnvio') === '') {
@@ -182,7 +193,7 @@ Si los datos son validos se guardan en el navegador (sessionStorage) y se pasa a
                     return valido;
                 }
 
-                // Si todo esta bien, guarda los datos en el navegador y pasa a la toma de pedido
+                // Si todo está bien, guarda los datos en el navegador y pasa a la toma de pedido
                 function continuar() {
                     if (!validar()) {
                         mostrarAviso('Revisa los campos marcados', true);

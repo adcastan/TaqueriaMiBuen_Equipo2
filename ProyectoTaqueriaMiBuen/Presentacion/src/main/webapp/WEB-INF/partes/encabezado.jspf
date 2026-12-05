@@ -1,7 +1,66 @@
 <%--
-Encabezado que comparten todas las pantallas despues del login.
-Cada pagina pone el atributo "seccion" antes de incluirlo para marcar el boton activo del menu.
+Encabezado que comparten todas las pantallas después del login.
+Cada página pone el atributo "seccion" antes de incluirlo para marcar el botón activo del menú.
 --%>
+<%!
+    private static String escHtml(Object valor) {
+        if (valor == null) {
+            return "";
+        }
+        return String.valueOf(valor)
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
+    private static String nombreUsuarioSesion(jakarta.servlet.http.HttpSession sesion) {
+        if (sesion == null) {
+            return "";
+        }
+        Object u = sesion.getAttribute("usuario");
+        if (u instanceof Entidades.Usuario) {
+            return ((Entidades.Usuario) u).getNombre();
+        }
+        return u == null ? "" : String.valueOf(u);
+    }
+
+    private static String formatearRoles(Object rolesObj) {
+        if (rolesObj == null) {
+            return "";
+        }
+        String crudo = String.valueOf(rolesObj).trim();
+        if (crudo.isEmpty()) {
+            return "";
+        }
+        String[] partes = crudo.split(",");
+        StringBuilder sb = new StringBuilder();
+        for (String parte : partes) {
+            String rol = parte.trim().toUpperCase();
+            if (rol.isEmpty()) {
+                continue;
+            }
+            String bonito;
+            if ("ADMINISTRADOR".equals(rol) || "ADMIN".equals(rol)) {
+                bonito = "Administrador";
+            } else if ("CAJERO".equals(rol)) {
+                bonito = "Cajero";
+            } else if ("MESERO".equals(rol)) {
+                bonito = "Mesero";
+            } else if ("COCINERO".equals(rol)) {
+                bonito = "Cocina";
+            } else {
+                bonito = rol.substring(0, 1).toUpperCase() + rol.substring(1).toLowerCase();
+            }
+            if (sb.length() > 0) {
+                sb.append(" \u00b7 ");
+            }
+            sb.append(bonito);
+        }
+        return sb.toString();
+    }
+%>
 <%
     String seccion = (String) request.getAttribute("seccion");
     // Una cuenta puede tener varios roles: llegan como "CAJERO,MESERO,COCINERO"
@@ -9,33 +68,33 @@ Cada pagina pone el atributo "seccion" antes de incluirlo para marcar el boton a
     boolean esAdmin = rolesSesion.contains(",ADMINISTRADOR,");
     boolean esCajero = rolesSesion.contains(",CAJERO,");
     boolean esMesero = rolesSesion.contains(",MESERO,");
-    // Solo es "cocinero" para el menu si no atiende mesas ni caja
+    // Solo es "cocinero" para el menú si no atiende mesas ni caja
     boolean esCocinero = rolesSesion.contains(",COCINERO,") && !esAdmin && !esCajero && !esMesero;
     boolean veCocina = esAdmin || rolesSesion.contains(",COCINERO,");
 %>
 <header class="app-header">
     <a class="brand" href="<%= esCocinero ? "kds.jsp" : "mesas.jsp"%>">
-        <%-- Logo de la taqueria (viene de la presentacion del proyecto) --%>
-        <img class="brand-logo" src="assets/logo-mi-buen.png" alt="Taqueria Mi Buen" width="44" height="44">
+        <%-- Logo de la taquería --%>
+        <img class="brand-logo" src="assets/logo-mi-buen.png" alt="Taquería Mi Buen" width="44" height="44">
         <div>
-            <strong>MI BUEN <span class="muted">/ ASADA POS</span></strong>
-            <small>Tu turno. Tu ritmo. Tu estacion.</small>
+            <strong>TAQUERÍA MI BUEN <span class="muted">/ POS</span></strong>
+            <small>Tu turno. Tu ritmo. Tu estación.</small>
         </div>
     </a>
-    <nav class="header-nav" aria-label="Menu principal">
+    <nav class="header-nav" aria-label="Menú principal">
         <% if (!esCocinero) {%>
-        <a class="<%= "mesas".equals(seccion) ? "active" : ""%>" href="mesas.jsp">Comedor / Mesas</a>
-        <a class="<%= "llevar".equals(seccion) ? "active" : ""%>" href="tomarPedido.jsp?tipo=LLEVAR">Para llevar</a>
-        <a class="<%= "domicilio".equals(seccion) ? "active" : ""%>" href="datosEntrega.jsp">A domicilio</a>
+        <a class="<%= "mesas".equals(seccion) ? "active" : ""%>" href="mesas.jsp">Mesas</a>
+        <a class="<%= "llevar".equals(seccion) ? "active" : ""%>" href="tomarPedido.jsp?tipo=LLEVAR">Llevar</a>
+        <a class="<%= "domicilio".equals(seccion) ? "active" : ""%>" href="datosEntrega.jsp">Domicilio</a>
         <% } %>
         <% if (esAdmin || esCajero) {%>
         <a class="<%= "cobro".equals(seccion) ? "active" : ""%>" href="cobro.jsp">Cobro</a>
         <% } %>
         <% if (veCocina) {%>
-        <a class="<%= "cocina".equals(seccion) ? "active" : ""%>" href="kds.jsp">Monitor de cocina</a>
+        <a class="<%= "cocina".equals(seccion) ? "active" : ""%>" href="kds.jsp">Cocina</a>
         <% }%>
         <% if (esAdmin) {%>
-        <a class="<%= "menu".equals(seccion) ? "active" : ""%>" href="menu.jsp">Men&uacute;</a>
+        <a class="<%= "menu".equals(seccion) ? "active" : ""%>" href="menu.jsp">Menú</a>
         <a class="<%= "reportes".equals(seccion) ? "active" : ""%>" href="reportes.jsp">Reportes</a>
         <% }%>
     </nav>
@@ -43,10 +102,10 @@ Cada pagina pone el atributo "seccion" antes de incluirlo para marcar el boton a
         <span class="clock" id="reloj"></span>
         <div class="user">
             <div>
-                <strong>${sessionScope.usuario.nombre}</strong>
-                <small>${sessionScope.roles}</small>
+                <strong><%= escHtml(nombreUsuarioSesion(session)) %></strong>
+                <small><%= escHtml(formatearRoles(session.getAttribute("roles"))) %></small>
             </div>
-            <button class="btn secondary compact" type="button" onclick="cerrarSesion()">Salir</button>
+            <button class="btn secondary compact" id="btnCerrarSesion" type="button" onclick="cerrarSesion()">Cambiar usuario</button>
         </div>
     </div>
 </header>

@@ -1,7 +1,7 @@
-<%-- Pie de pagina y contenedores para avisos y ventanas --%>
+<%-- Pie de página y contenedores para avisos y ventanas --%>
 <footer class="footer">
-    <span>Sistema de Gestion Taqueria Mi Buen</span>
-    <span>Equipo 2</span>
+    <span>Taquería Mi Buen · Punto de Venta</span>
+    <span>Col. Campanario · Cd. Obregón, Son.</span>
 </footer>
 <div id="modal-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
