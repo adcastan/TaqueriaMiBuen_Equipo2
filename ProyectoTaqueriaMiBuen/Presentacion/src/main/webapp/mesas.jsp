@@ -2,7 +2,7 @@
 <%--
 Mapa de mesas.
 Las mesas las carga mesas.js desde GET /api/mesas.
-Verde = libre, rojo = ocupada, ambar = ya pidieron la cuenta y falta cobrar.
+Verde = libre, rojo = ocupada, ámbar = ya pidieron la cuenta y falta cobrar.
 Abajo se ven los pedidos para llevar y a domicilio activos.
 --%>
 <% request.setAttribute("seccion", "mesas");%>
@@ -11,11 +11,11 @@ Abajo se ven los pedidos para llevar y a domicilio activos.
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Mesas - Mi Buen</title>
+        <title>Mesas - Taquería Mi Buen</title>
         <link rel="icon" href="assets/logo-mi-buen.png" type="image/png">
-        <link rel="stylesheet" href="estilos.css">
+        <link rel="stylesheet" href="estilos.css?v=9">
     </head>
-    <body>
+    <body class="pagina-mesas">
         <%@include file="WEB-INF/partes/encabezado.jspf" %>
 
         <main class="workspace" id="main">
@@ -34,11 +34,12 @@ Abajo se ven los pedidos para llevar y a domicilio activos.
                 </div>
             </div>
 
-            <%-- Leyenda en una sola linea: el color de la franja de cada mesa dice su estado --%>
-            <div class="table-legend">
-                <span class="legend">Libre</span>
-                <span class="legend red">Ocupada</span>
-                <span class="legend amber">Pidio la cuenta</span>
+            <%-- Leyenda con conteo en vivo y total acumulado en mesas activas --%>
+            <div class="table-legend" id="leyendaMesas">
+                <span class="legend" id="cuentaLibres">0 libres</span>
+                <span class="legend red" id="cuentaOcupadas">0 ocupadas</span>
+                <span class="legend amber" id="cuentaPorCobrar">0 por cobrar</span>
+                <span class="pill green leyenda-total" id="totalMesasActivas" hidden>En mesas: $0.00</span>
             </div>
 
             <section class="table-grid" id="mapaMesas" aria-label="Mapa de mesas">
@@ -53,13 +54,13 @@ Abajo se ven los pedidos para llevar y a domicilio activos.
             </section>
         </main>
 
-        <%-- En celular las dos acciones mas usadas quedan abajo, al alcance del pulgar --%>
+        <%-- En celular las dos acciones más usadas quedan abajo, al alcance del pulgar --%>
         <nav class="barra-inferior" aria-label="Pedidos sin mesa">
             <button class="btn secondary" onclick="nuevoPedido('LLEVAR')">Para llevar</button>
             <button class="btn secondary" onclick="nuevoPedido('DOMICILIO')">A domicilio</button>
         </nav>
         <%@include file="WEB-INF/partes/pie.jspf" %>
-        <script src="js/comun.js"></script>
-        <script src="js/mesas.js"></script>
+        <script src="js/comun.js?v=9"></script>
+        <script src="js/mesas.js?v=9"></script>
     </body>
 </html>
