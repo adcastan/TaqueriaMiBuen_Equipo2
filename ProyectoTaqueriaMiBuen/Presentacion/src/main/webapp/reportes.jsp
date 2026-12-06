@@ -1,10 +1,10 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <%--
-Reporte de ventas (CU-09).
-Disenado para un dueno o administrador sin experiencia tecnica:
+Reporte de ventas.
+Diseñado para el dueño o administrador:
 - Todos los filtros actualizan el reporte al instante con un solo toque.
-- Pantalla compacta (minimo scroll): totales, resumen claro en palabras,
-  grafica o lista en el mismo espacio, platillos mas vendidos y desglose por tipo de venta.
+- Pantalla compacta (mínimo scroll): totales, resumen claro en palabras,
+  gráfica o lista en el mismo espacio, platillos más vendidos y desglose por tipo de venta.
 --%>
 <% request.setAttribute("seccion", "reportes");%>
 <!DOCTYPE html>
@@ -12,11 +12,11 @@ Disenado para un dueno o administrador sin experiencia tecnica:
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Reporte de ventas - Mi Buen</title>
+        <title>Reporte de ventas - Taquería Mi Buen</title>
         <link rel="icon" href="assets/logo-mi-buen.png" type="image/png">
-        <link rel="stylesheet" href="estilos.css?v=5">
+        <link rel="stylesheet" href="estilos.css?v=9">
     </head>
-    <body data-usuario="${sessionScope.usuario.nombre}" class="con-impresion-oficial">
+    <body data-usuario="<%= escHtml(nombreUsuarioSesion(session)) %>" class="con-impresion-oficial">
         <%@include file="WEB-INF/partes/encabezado.jspf" %>
 
         <main class="workspace" id="main">
@@ -76,7 +76,7 @@ Disenado para un dueno o administrador sin experiencia tecnica:
 
                     <label class="check-comparar compact-check">
                         <input id="comparar" type="checkbox" onchange="generarReporte()">
-                        Comparar contra antes
+                        Comparar con periodo anterior
                     </label>
                 </div>
             </section>
@@ -89,7 +89,7 @@ Disenado para un dueno o administrador sin experiencia tecnica:
         </main>
 
         <%@include file="WEB-INF/partes/pie.jspf" %>
-        <script src="js/comun.js"></script>
-        <script src="js/reportes.js?v=5"></script>
+        <script src="js/comun.js?v=9"></script>
+        <script src="js/reportes.js?v=9"></script>
     </body>
 </html>

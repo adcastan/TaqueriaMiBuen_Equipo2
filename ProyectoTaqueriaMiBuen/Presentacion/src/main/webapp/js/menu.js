@@ -1,17 +1,19 @@
 /*
- * menu.js - Script de menu.jsp (CU-01 Administrar Menu).
+ * menu.js - Script de menu.jsp (Administrar Menú).
  * Permite crear, modificar, marcar disponible/agotado y dar de baja productos,
- * ademas de registrar categorias e ingredientes extra.
- * Equipo 2
+ * además de registrar categorías e ingredientes extra.
+ * Taquería Mi Buen · Punto de Venta
  */
 
-let categoriasMenu = [];   // categorias con sus productos (GET /api/menu)
+let categoriasMenu = [];   // categorías con sus productos (GET /api/menu)
 let catalogoExtras = [];   // todos los extras (GET /api/menu/extras)
 let categoriaActiva = 0;   // 0 = todas
+let soloAgotados = false;  // alternado al tocar la pill roja "X agotados"
 
 // Estado temporal del formulario de producto en el modal
 let extrasElegidos = new Set();
 let piezasPaquete = [];    // [{idProducto, nombre, cantidad}]
+let parrillaEditadaManual = false;
 
 async function cargarTodo() {
     try {
@@ -58,11 +60,28 @@ function dibujarFiltros() {
     const todos = todosLosProductos();
     const disponibles = todos.filter(p => p.disponible).length;
     const agotados = todos.length - disponibles;
+    if (agotados === 0) {
+        soloAgotados = false;
+    }
+    const pillAgotados = agotados > 0
+            ? '<button type="button" class="pill red pill-clickable' + (soloAgotados ? ' active' : '') + '" onclick="alternarSoloAgotados()" title="Toca para ver solo los productos agotados">'
+              + (soloAgotados ? '✓ Solo agotados (' + agotados + ')' : agotados + (agotados === 1 ? ' agotado · Ver' : ' agotados · Ver'))
+              + '</button>'
+            : '';
+    const pillExtras = catalogoExtras.length > 0
+            ? '<span class="pill">' + catalogoExtras.length + (catalogoExtras.length === 1 ? ' extra' : ' extras') + '</span>'
+            : '';
     document.getElementById('resumenMenu').innerHTML =
-            '<span class="pill">' + todos.length + ' productos activos</span>'
-            + '<span class="pill green">' + disponibles + ' disponibles</span>'
-            + (agotados > 0 ? '<span class="pill red">' + agotados + ' agotados</span>' : '')
-            + '<span class="pill">' + catalogoExtras.length + ' extras</span>';
+            '<span class="pill">' + todos.length + (todos.length === 1 ? ' producto activo' : ' productos activos') + '</span>'
+            + '<span class="pill green">' + disponibles + (disponibles === 1 ? ' disponible' : ' disponibles') + '</span>'
+            + pillAgotados
+            + pillExtras;
+}
+
+function alternarSoloAgotados() {
+    soloAgotados = !soloAgotados;
+    dibujarFiltros();
+    dibujarProductos();
 }
 
 function elegirCategoria(idCategoria) {
@@ -74,6 +93,7 @@ function elegirCategoria(idCategoria) {
 function dibujarProductos() {
     const filtro = (document.getElementById('busquedaMenu').value || '').trim().toLowerCase();
     const productos = todosLosProductos().filter(p => {
+        if (soloAgotados && p.disponible) return false;
         if (categoriaActiva !== 0 && p.idCategoria !== categoriaActiva) return false;
         if (filtro && !p.nombre.toLowerCase().includes(filtro)
                 && !(p.descripcion || '').toLowerCase().includes(filtro)) {
@@ -94,7 +114,7 @@ function dibujarProductos() {
                 ? '<span class="pill green">Disponible</span>'
                 : '<span class="pill red">Agotado</span>';
         const unidad = p.unidadVenta === 'KILO' ? 'Por kilo' : 'Por pieza';
-        const estacion = p.pasaPorParrilla ? 'Parrilla (KDS)' : 'Entrega directa';
+        const estacion = p.pasaPorParrilla ? 'Parrilla / Cocina' : 'Entrega directa';
         const appsHtml = p.precioAppsCapturado != null
                 ? '<span class="pill amber">Apps ' + dinero(p.precioAppsCapturado) + '</span>'
                 : '';
@@ -104,9 +124,16 @@ function dibujarProductos() {
         const piezasTexto = p.piezas && p.piezas.length
                 ? '<p class="meta-menu"><strong>Incluye:</strong> ' + p.piezas.map(escapar).join(', ') + '</p>'
                 : '';
-        const btnDisp = p.disponiblePropia
-                ? '<button class="btn secondary compact" type="button" onclick="cambiarDisponible(' + p.idProducto + ', false)">Marcar agotado</button>'
-                : '<button class="btn primary compact" type="button" onclick="cambiarDisponible(' + p.idProducto + ', true)">Marcar disponible</button>';
+        const agotadoPorPieza = !p.disponible && p.disponiblePropia;
+        const avisoPiezaAgotada = agotadoPorPieza
+                ? '<p class="aviso-paquete-agotado">Agotado por falta de una pieza del paquete</p>'
+                : '';
+        let btnDisp = '';
+        if (!agotadoPorPieza) {
+            btnDisp = p.disponiblePropia
+                    ? '<button class="btn secondary compact" type="button" onclick="cambiarDisponible(' + p.idProducto + ', false, this)">Marcar agotado</button>'
+                    : '<button class="btn primary compact" type="button" onclick="cambiarDisponible(' + p.idProducto + ', true, this)">Marcar disponible</button>';
+        }
 
         return '<article class="card tarjeta-producto-admin' + (p.disponible ? '' : ' agotado') + '">'
                 + '<div class="producto-admin-cabeza">'
@@ -123,6 +150,7 @@ function dibujarProductos() {
                 + '  <span class="pill">' + estacion + '</span>'
                 +    appsHtml
                 + '</div>'
+                + avisoPiezaAgotada
                 + piezasTexto
                 + extrasTexto
                 + '<div class="acciones-admin">'
@@ -147,6 +175,9 @@ function abrirModalProducto(idProducto) {
     piezasPaquete = p && p.componentes
             ? p.componentes.map(c => ({idProducto: c.idProducto, nombre: c.nombre, cantidad: c.cantidad}))
             : [];
+    parrillaEditadaManual = Boolean(p);
+    const esPaqueteInicial = piezasPaquete.length > 0;
+    const esNuevo = !p;
 
     const opcionesCat = categoriasMenu.map(c =>
             '<option value="' + c.idCategoria + '"' + (p && p.idCategoria === c.idCategoria ? ' selected' : '') + '>'
@@ -159,9 +190,11 @@ function abrirModalProducto(idProducto) {
 
     const titulo = p ? 'Modificar producto' : 'Agregar producto';
     const textoGuardar = p ? 'GUARDAR CAMBIOS' : 'CREAR PRODUCTO';
+    const idParam = p ? p.idProducto : 'null';
 
     abrirModal(
-            '<div class="modal-header"><div><h2>' + titulo + '</h2>'
+            '<form onsubmit="guardarProducto(' + idParam + '); return false;" novalidate>'
+            + '<div class="modal-header"><div><h2>' + titulo + '</h2>'
             + '<p>Los campos con * son obligatorios. Los cambios se ven al instante en las mesas.</p></div></div>'
             + '<div class="modal-body">'
             + '  <div class="form-grid">'
@@ -172,7 +205,7 @@ function abrirModalProducto(idProducto) {
             + '    </div>'
             + '    <div class="field">'
             + '      <label for="prodCategoria">Categoría *</label>'
-            + '      <select id="prodCategoria">' + opcionesCat + '</select>'
+            + '      <select id="prodCategoria" onchange="alCambiarCategoriaModal(' + esNuevo + ')">' + opcionesCat + '</select>'
             + '    </div>'
             + '    <div class="field">'
             + '      <label for="prodUnidad">Se vende por *</label>'
@@ -183,13 +216,16 @@ function abrirModalProducto(idProducto) {
             + '    </div>'
             + '    <div class="field" id="campoPrecio">'
             + '      <label for="prodPrecio">Precio normal ($) *</label>'
-            + '      <input id="prodPrecio" type="number" step="0.50" min="0.01" value="' + (p ? Number(p.precio) : '') + '" placeholder="Ej. 45.00">'
+            + '      <input id="prodPrecio" type="number" step="0.50" min="0.01" value="' + (p ? Number(p.precio) : '') + '" placeholder="Ej. 45.00" onfocus="this.select()" oninput="verificarPrecioApps()">'
             + '      <small class="form-error" id="errPrecio"></small>'
             + '    </div>'
             + '    <div class="field" id="campoPrecioApps">'
             + '      <label for="prodPrecioApps">Precio apps DiDi / Uber ($)</label>'
-            + '      <input id="prodPrecioApps" type="number" step="0.50" min="0.01" value="' + (p && p.precioAppsCapturado != null ? Number(p.precioAppsCapturado) : '') + '" placeholder="Opcional (si se deja vacío usa el normal)">'
+            + '      <input id="prodPrecioApps" type="number" step="0.50" min="0.01" value="' + (p && p.precioAppsCapturado != null ? Number(p.precioAppsCapturado) : '') + '" placeholder="Opcional (si se deja vacío usa el normal)" onfocus="this.select()" oninput="verificarPrecioApps()">'
             + '      <small class="form-error" id="errPrecioApps"></small>'
+            + '    </div>'
+            + '    <div class="field wide" id="wrapAvisoApps" hidden>'
+            + '      <div class="warning-bar">El precio de apps es menor al precio normal. Verifica si es correcto.</div>'
             + '    </div>'
             + '    <div class="field wide">'
             + '      <label for="prodDescripcion">Descripción</label>'
@@ -197,33 +233,75 @@ function abrirModalProducto(idProducto) {
             + '    </div>'
             + '  </div>'
             + '  <div class="checks-admin">'
-            + '    <label class="check-comparar"><input id="prodParrilla" type="checkbox"' + (!p || p.pasaPorParrilla ? ' checked' : '') + '> Pasa por parrilla (sale en el monitor de cocina)</label>'
+            + '    <label class="check-comparar"><input id="prodParrilla" type="checkbox"' + (!p || p.pasaPorParrilla ? ' checked' : '') + ' onchange="parrillaEditadaManual = true"> Pasa por parrilla (sale en el monitor de cocina)</label>'
             + '    <label class="check-comparar"><input id="prodDisponible" type="checkbox"' + (!p || p.disponiblePropia ? ' checked' : '') + '> Disponible para vender hoy</label>'
             + '  </div>'
-            + '  <div class="bloque-modal-admin">'
-            + '    <label class="label-bloque">Ingredientes extra permitidos</label>'
-            + '    <div class="chips-extras" id="contenedorExtrasModal"></div>'
-            + '  </div>'
+            + (catalogoExtras.length > 0 ? (
+                '  <div class="bloque-modal-admin">'
+                + '    <label class="label-bloque">Ingredientes extra permitidos</label>'
+                + '    <div class="chips-extras" id="contenedorExtrasModal"></div>'
+                + '  </div>'
+            ) : '')
             + (candidatosPieza.length ? (
                 '  <div class="bloque-modal-admin">'
-                + '    <label class="label-bloque">¿Es un paquete / combo? (opcional)</label>'
-                + '    <small class="ayuda-bloque">Si agregas piezas, la parrilla verá cuántas piezas preparar y el paquete se agotará solo si falta una pieza.</small>'
-                + '    <div class="agregar-pieza-row">'
-                + '      <select id="selectPieza">' + opcionesPieza + '</select>'
-                + '      <input id="cantidadPieza" type="number" min="1" max="50" value="1" aria-label="Cantidad">'
-                + '      <button class="btn secondary compact" type="button" onclick="agregarPiezaPaquete()">Agregar pieza</button>'
+                + '    <label class="check-comparar"><input id="prodEsPaquete" type="checkbox"' + (esPaqueteInicial ? ' checked' : '') + ' onchange="alternarBloquePaquete()"> Este producto es un paquete / combo</label>'
+                + '    <div id="contenidoPaquete"' + (esPaqueteInicial ? '' : ' hidden') + '>'
+                + '      <small class="ayuda-bloque">Si agregas piezas, la parrilla verá cuántas piezas preparar y el paquete se agotará solo si falta una pieza.</small>'
+                + '      <div class="agregar-pieza-row">'
+                + '        <select id="selectPieza">' + opcionesPieza + '</select>'
+                + '        <input id="cantidadPieza" type="number" min="1" max="50" value="1" aria-label="Cantidad">'
+                + '        <button class="btn secondary compact" type="button" onclick="agregarPiezaPaquete()">Agregar pieza</button>'
+                + '      </div>'
+                + '      <div class="lista-piezas-modal" id="listaPiezasModal"></div>'
                 + '    </div>'
-                + '    <div class="lista-piezas-modal" id="listaPiezasModal"></div>'
                 + '  </div>'
             ) : '')
             + '</div>'
             + '<div class="modal-footer">'
             + '  <button class="btn secondary" type="button" onclick="cerrarModal()">Cancelar</button>'
-            + '  <button class="btn primary" type="button" id="btnGuardarProd" onclick="guardarProducto(' + (p ? p.idProducto : 'null') + ')">' + textoGuardar + '</button>'
-            + '</div>');
+            + '  <button class="btn primary" type="submit" id="btnGuardarProd">' + textoGuardar + '</button>'
+            + '</div></form>');
 
     dibujarExtrasModal();
     dibujarPiezasModal();
+    verificarPrecioApps();
+    if (esNuevo) {
+        alCambiarCategoriaModal(true);
+    }
+    const campoNombre = document.getElementById('prodNombre');
+    if (campoNombre) campoNombre.focus();
+}
+
+function esCategoriaBebida(idCategoria) {
+    const cat = categoriasMenu.find(c => c.idCategoria === Number(idCategoria));
+    if (!cat || !cat.nombre) return false;
+    const n = cat.nombre.toLowerCase();
+    return n.includes('bebida') || n.includes('refresco') || n.includes('agua');
+}
+
+function alCambiarCategoriaModal(esNuevo) {
+    if (!esNuevo || parrillaEditadaManual) return;
+    const sel = document.getElementById('prodCategoria');
+    const check = document.getElementById('prodParrilla');
+    if (!sel || !check) return;
+    check.checked = !esCategoriaBebida(sel.value);
+}
+
+function verificarPrecioApps() {
+    const wrap = document.getElementById('wrapAvisoApps');
+    if (!wrap) return;
+    const precio = Number(document.getElementById('prodPrecio').value);
+    const appsTxt = document.getElementById('prodPrecioApps').value.trim();
+    const apps = Number(appsTxt);
+    wrap.hidden = !(appsTxt !== '' && precio > 0 && apps > 0 && apps < precio);
+}
+
+function alternarBloquePaquete() {
+    const check = document.getElementById('prodEsPaquete');
+    const bloque = document.getElementById('contenidoPaquete');
+    if (bloque && check) {
+        bloque.hidden = !check.checked;
+    }
 }
 
 function dibujarExtrasModal() {
@@ -235,8 +313,9 @@ function dibujarExtrasModal() {
     }
     cont.innerHTML = catalogoExtras.map(e => {
         const on = extrasElegidos.has(e.idExtra);
+        const etiquetaPrecio = Number(e.precio) > 0 ? ' (+' + dinero(e.precio) + ')' : ' (Sin costo)';
         return '<button class="chip' + (on ? ' on' : '') + '" type="button" onclick="alternarExtra(' + e.idExtra + ')">'
-                + (on ? '✓ ' : '') + escapar(e.nombre) + ' (+' + dinero(e.precio) + ')</button>';
+                + (on ? '✓ ' : '') + escapar(e.nombre) + etiquetaPrecio + '</button>';
     }).join('');
 }
 
@@ -281,11 +360,19 @@ function dibujarPiezasModal() {
         cont.innerHTML = '';
         return;
     }
-    cont.innerHTML = piezasPaquete.map(x =>
-            '<div class="renglon-pieza-modal">'
-            + '<span><strong>' + x.cantidad + ' x</strong> ' + escapar(x.nombre) + '</span>'
-            + '<button class="btn outline compact" type="button" onclick="quitarPiezaPaquete(' + x.idProducto + ')">Quitar</button>'
-            + '</div>').join('');
+    let sumaSueltas = 0;
+    const filas = piezasPaquete.map(x => {
+        const prod = buscarProductoLocal(x.idProducto);
+        const subtotal = prod ? Number(prod.precio || 0) * Number(x.cantidad || 0) : 0;
+        sumaSueltas += subtotal;
+        return '<div class="renglon-pieza-modal">'
+                + '<span><strong>' + x.cantidad + ' x</strong> ' + escapar(x.nombre)
+                + (prod ? ' <small class="muted">(' + dinero(subtotal) + ')</small>' : '') + '</span>'
+                + '<button class="btn outline compact" type="button" onclick="quitarPiezaPaquete(' + x.idProducto + ')">Quitar</button>'
+                + '</div>';
+    }).join('');
+    cont.innerHTML = filas
+            + '<div class="suma-piezas-sueltas">Suma de piezas sueltas: <strong>' + dinero(sumaSueltas) + '</strong></div>';
 }
 
 async function guardarProducto(idProducto) {
@@ -325,9 +412,14 @@ async function guardarProducto(idProducto) {
     }
     if (!valido) return;
 
+    const esPaqueteActivo = document.getElementById('prodEsPaquete')
+            ? document.getElementById('prodEsPaquete').checked
+            : false;
     const componentes = {};
-    for (const p of piezasPaquete) {
-        componentes[p.idProducto] = p.cantidad;
+    if (esPaqueteActivo) {
+        for (const p of piezasPaquete) {
+            componentes[p.idProducto] = p.cantidad;
+        }
     }
 
     const payload = {
@@ -344,6 +436,7 @@ async function guardarProducto(idProducto) {
     };
 
     const btn = document.getElementById('btnGuardarProd');
+    if (btn.disabled) return;
     btn.disabled = true;
     try {
         if (idProducto) {
@@ -364,13 +457,18 @@ async function guardarProducto(idProducto) {
 
 // ---------- Disponibilidad y Baja ----------
 
-async function cambiarDisponible(idProducto, disponible) {
+async function cambiarDisponible(idProducto, disponible, btn) {
+    if (btn) {
+        if (btn.disabled) return;
+        btn.disabled = true;
+    }
     try {
         await api('api/menu/productos/' + idProducto + '/disponible', 'POST', {disponible: disponible});
         mostrarAviso(disponible ? 'Producto marcado como disponible' : 'Producto marcado como agotado');
         await cargarTodo();
     } catch (e) {
         mostrarAviso(e.message, true);
+        if (btn) btn.disabled = false;
     }
 }
 
@@ -382,6 +480,7 @@ function confirmarEliminar(idProducto) {
             + '<p>Esta acción retira el producto del menú para los meseros. Los pedidos anteriores se conservan intactos.</p></div></div>'
             + '<div class="modal-body">'
             + '  <p class="confirm-texto">¿Seguro que quieres retirar <strong>' + escapar(p.nombre) + '</strong> (' + dinero(p.precio) + ')?</p>'
+            + '  <p class="warning-bar"><strong>¿Solo se acabó hoy?</strong> Mejor usa <strong>«Marcar agotado»</strong> en lugar de eliminarlo del menú.</p>'
             + '</div>'
             + '<div class="modal-footer">'
             + '  <button class="btn secondary" type="button" onclick="cerrarModal()">Cancelar</button>'
@@ -391,6 +490,7 @@ function confirmarEliminar(idProducto) {
 
 async function eliminarProducto(idProducto) {
     const btn = document.getElementById('btnConfirmEliminar');
+    if (btn.disabled) return;
     btn.disabled = true;
     try {
         await api('api/menu/productos/' + idProducto, 'DELETE');
@@ -403,16 +503,17 @@ async function eliminarProducto(idProducto) {
     }
 }
 
-// ---------- Categorias y Extras ----------
+// ---------- Categorías y Extras ----------
 
 function abrirModalCategoria() {
     abrirModal(
-            '<div class="modal-header"><div><h2>Nueva categoría</h2>'
+            '<form onsubmit="guardarCategoria(); return false;" novalidate>'
+            + '<div class="modal-header"><div><h2>Nueva categoría</h2>'
             + '<p>Ejemplo: Tacos, Quesadillas, Bebidas, Paquetes, Postres.</p></div></div>'
             + '<div class="modal-body">'
             + '  <div class="field" id="campoCatNombre">'
             + '    <label for="catNombre">Nombre de la categoría *</label>'
-            + '    <input id="catNombre" type="text" maxlength="60" placeholder="Ej. Postres">'
+            + '    <input id="catNombre" type="text" maxlength="50" placeholder="Ej. Postres">'
             + '    <small class="form-error" id="errCatNombre"></small>'
             + '  </div>'
             + '  <div class="field">'
@@ -422,11 +523,16 @@ function abrirModalCategoria() {
             + '</div>'
             + '<div class="modal-footer">'
             + '  <button class="btn secondary" type="button" onclick="cerrarModal()">Cancelar</button>'
-            + '  <button class="btn primary" type="button" id="btnGuardarCat" onclick="guardarCategoria()">GUARDAR CATEGORÍA</button>'
-            + '</div>');
+            + '  <button class="btn primary" type="submit" id="btnGuardarCat">GUARDAR CATEGORÍA</button>'
+            + '</div></form>');
+    const campo = document.getElementById('catNombre');
+    if (campo) campo.focus();
 }
 
 async function guardarCategoria() {
+    document.getElementById('campoCatNombre').classList.remove('invalid');
+    document.getElementById('errCatNombre').textContent = '';
+
     const nombre = document.getElementById('catNombre').value.trim();
     const orden = parseInt(document.getElementById('catOrden').value, 10) || (categoriasMenu.length + 1);
     if (!nombre) {
@@ -435,6 +541,7 @@ async function guardarCategoria() {
         return;
     }
     const btn = document.getElementById('btnGuardarCat');
+    if (btn.disabled) return;
     btn.disabled = true;
     try {
         await api('api/menu/categorias', 'POST', {nombre: nombre, orden: orden});
@@ -449,27 +556,33 @@ async function guardarCategoria() {
 
 function abrirModalExtra() {
     abrirModal(
-            '<div class="modal-header"><div><h2>Nuevo ingrediente extra</h2>'
+            '<form onsubmit="guardarExtra(); return false;" novalidate>'
+            + '<div class="modal-header"><div><h2>Nuevo ingrediente extra</h2>'
             + '<p>Se podrá asignar a los platillos del menú (ejemplo: Queso extra, Aguacate).</p></div></div>'
             + '<div class="modal-body">'
             + '  <div class="field" id="campoExtNombre">'
             + '    <label for="extNombre">Nombre del extra *</label>'
-            + '    <input id="extNombre" type="text" maxlength="80" placeholder="Ej. Queso gratinado">'
+            + '    <input id="extNombre" type="text" maxlength="60" placeholder="Ej. Queso gratinado">'
             + '    <small class="form-error" id="errExtNombre"></small>'
             + '  </div>'
             + '  <div class="field" id="campoExtPrecio">'
             + '    <label for="extPrecio">Precio adicional ($) *</label>'
-            + '    <input id="extPrecio" type="number" step="0.50" min="0" value="0" placeholder="0 si no tiene costo">'
+            + '    <input id="extPrecio" type="number" step="0.50" min="0" value="0" placeholder="0 si no tiene costo" onfocus="this.select()">'
             + '    <small class="form-error" id="errExtPrecio"></small>'
             + '  </div>'
             + '</div>'
             + '<div class="modal-footer">'
             + '  <button class="btn secondary" type="button" onclick="cerrarModal()">Cancelar</button>'
-            + '  <button class="btn primary" type="button" id="btnGuardarExt" onclick="guardarExtra()">GUARDAR EXTRA</button>'
-            + '</div>');
+            + '  <button class="btn primary" type="submit" id="btnGuardarExt">GUARDAR EXTRA</button>'
+            + '</div></form>');
+    const campo = document.getElementById('extNombre');
+    if (campo) campo.focus();
 }
 
 async function guardarExtra() {
+    ['campoExtNombre', 'campoExtPrecio'].forEach(id => document.getElementById(id).classList.remove('invalid'));
+    ['errExtNombre', 'errExtPrecio'].forEach(id => document.getElementById(id).textContent = '');
+
     const nombre = document.getElementById('extNombre').value.trim();
     const precioTxt = document.getElementById('extPrecio').value.trim();
     const precio = Number(precioTxt);
@@ -487,6 +600,7 @@ async function guardarExtra() {
     if (!ok) return;
 
     const btn = document.getElementById('btnGuardarExt');
+    if (btn.disabled) return;
     btn.disabled = true;
     try {
         await api('api/menu/extras', 'POST', {nombre: nombre, precio: precio});
