@@ -358,15 +358,25 @@ function abrirPersonalizar(idProducto) {
     dibujarPersonalizar();
 }
 
-// Las bebidas no llevan nota de cocina; lo demas si (sin cebolla, bien dorado...)
+// Solo lo que pasa por parrilla lleva nota de parrilla; bebidas y frijoles entran directo en 1 toque
 function esProductoConNota(producto) {
-    return !(producto.categoria || '').toLowerCase().includes('bebida');
+    if (!producto) return false;
+    if (producto.pasaPorParrilla === false) return false;
+    const cat = (producto.categoria || '').toLowerCase();
+    return !cat.includes('bebida') && !cat.includes('complemento');
 }
 
 // Pinta la ventana ultracompacta de cantidad y nota para parrilla (sin extras cobrados ni duplicados)
 function dibujarPersonalizar() {
     const p = productoElegido;
     const notaAnterior = document.getElementById('notaCocina') ? document.getElementById('notaCocina').value : '';
+    const bloqueNota = esProductoConNota(p)
+            ? '<div class="field field-nota-parrilla"><label for="notaCocina">Nota para parrilla (opcional)</label>'
+              + '<input id="notaCocina" maxlength="150" placeholder="Ej. bien picado, solo jugo, cebolla asada..." value="' + escapar(notaAnterior) + '" oninput="sincronizarChipsNota()">'
+              + '<div class="notas-rapidas">' + NOTAS_RAPIDAS.map(n =>
+                  '<button type="button" data-nota="' + escapar(n) + '" onclick="alternarNotaRapida(this.dataset.nota)">' + escapar(n) + '</button>').join('') + '</div>'
+              + '</div>'
+            : '';
 
     abrirModal(
             '<header class="modal-header modal-header-compact">'
@@ -376,11 +386,7 @@ function dibujarPersonalizar() {
             + '</header>'
             + '<div class="modal-body modal-body-compact">'
             + (esKilo(p) ? panelKilos() : panelPiezas())
-            + '<div class="field field-nota-parrilla"><label for="notaCocina">Nota para parrilla (opcional)</label>'
-            + '<input id="notaCocina" maxlength="150" placeholder="Ej. con cebolla asada, bien dorada..." value="' + escapar(notaAnterior) + '" oninput="sincronizarChipsNota()">'
-            + '<div class="notas-rapidas">' + NOTAS_RAPIDAS.map(n =>
-                '<button type="button" data-nota="' + escapar(n) + '" onclick="alternarNotaRapida(this.dataset.nota)">' + escapar(n) + '</button>').join('') + '</div>'
-            + '</div>'
+            + bloqueNota
             + '</div>'
             + '<footer class="modal-footer modal-footer-compact">'
             + '<button class="btn secondary" onclick="cerrarModal()">CANCELAR</button>'
@@ -418,7 +424,7 @@ function panelKilos() {
 }
 
 // Notas 100% reales de parrilla en Taquería Mi Buen; un toque las agrega o quita
-const NOTAS_RAPIDAS = ['Cebolla asada', 'Bien dorada', 'Término medio', 'Tortilla dorada', 'Poca grasa', 'Sin sal'];
+const NOTAS_RAPIDAS = ['Con todo', 'Sin repollo', 'Sin salsa', 'Sin jugo', 'Solo jugo', 'Bien picado', 'Cebolla asada', 'Bien dorada'];
 
 function partesNota(texto) {
     return String(texto || '').split(',').map(s => s.trim()).filter(Boolean);

@@ -117,6 +117,6 @@ Toda la lógica de la pantalla está en pedido.js.
 
         <%@include file="WEB-INF/partes/pie.jspf" %>
         <script src="js/comun.js?v=9"></script>
-        <script src="js/pedido.js?v=9"></script>
+        <script src="js/pedido.js?v=10"></script>
     </body>
 </html>
