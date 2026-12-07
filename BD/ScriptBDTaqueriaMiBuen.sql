@@ -16,6 +16,7 @@
 --   - El precio se copia al detalle del pedido al momento de pedirlo, asi un
 --     cambio en el menu no altera pedidos anteriores (RN-02).
 -- =====================================================================
+DROP DATABASE IF EXISTS taqueria_mi_buen;
 CREATE DATABASE IF NOT EXISTS taqueria_mi_buen CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE taqueria_mi_buen;
 
