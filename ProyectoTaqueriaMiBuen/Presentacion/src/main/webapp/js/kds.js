@@ -410,7 +410,7 @@ function renglonCocina(d) {
         }
     }
     if (d.notaCocina) resaltados += '<span class="resaltado resaltado-nota">' + escapar(d.notaCocina) + '</span>';
-    const boton = '<button class="btn secondary compact boton-renglon-listo" onclick="cambiarEstado(' + d.idDetalle + ', \'LISTO\', this)">✓ Listo</button>';
+    const boton = '<button class="btn secondary compact boton-renglon-listo" onclick="cambiarEstado(' + d.idDetalle + ', \'LISTO\', this)">Listo</button>';
     return '<div class="renglon-cocina' + (preparando ? ' preparando' : '') + '">'
             + '<div class="renglon-cocina-info"><h4><span class="kds-cant">' + escapar(cantidadPastilla) + '</span><span class="kds-platillo">' + escapar(d.producto) + '</span></h4>'
             + (resaltados ? '<p class="renglon-notas">' + resaltados + '</p>' : '') + '</div>'

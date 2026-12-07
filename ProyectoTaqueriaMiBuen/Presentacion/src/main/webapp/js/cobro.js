@@ -259,7 +259,7 @@ function actualizarDiferenciaCorte(esperado) {
     const dif = Math.round((contado - Number(esperado || 0)) * 100) / 100;
     if (Math.abs(dif) < 0.005) {
         box.className = 'corte-diferencia corte-dif-exacto';
-        box.textContent = '✓ Cuadra exacto ($0.00 de diferencia)';
+        box.textContent = 'Cuadra exacto ($0.00 de diferencia)';
     } else if (dif > 0) {
         box.className = 'corte-diferencia corte-dif-sobra';
         box.textContent = 'Sobra ' + dinero(dif) + ' en cajón';
@@ -324,7 +324,7 @@ function mostrarResumenCorteFinal(c) {
     const totalCobros = c.totalCobros != null ? Number(c.totalCobros || 0) : (cEf + cTar + cTr);
 
     let claseDif = 'corte-dif-exacto';
-    let textoDif = '✓ Cuadra exacto ($0.00)';
+    let textoDif = 'Cuadra exacto ($0.00)';
     let textoDifTk = 'CUADRA EXACTO ($0.00)';
     if (dif > 0.005) {
         claseDif = 'corte-dif-sobra';
@@ -381,7 +381,7 @@ function mostrarResumenCorteFinal(c) {
 
     abrirModal(
             '<div class="modal-basic modal-corte">'
-            + '<h2>✓ Corte de caja cerrado' + (idCorte ? ' #' + escapar(idCorte) : '') + '</h2>'
+            + '<h2>Corte de caja cerrado' + (idCorte ? ' #' + escapar(idCorte) : '') + '</h2>'
             + '<p class="muted">Cerrada por ' + escapar(cerradaPor) + ' · ' + escapar(fechaCierre) + '</p>'
             + '<div class="corte-diferencia ' + claseDif + '">' + escapar(textoDif) + '</div>'
             + '<div class="corte-resumen-lista">'
@@ -393,7 +393,7 @@ function mostrarResumenCorteFinal(c) {
             + '  <div class="receipt-line"><span>Efectivo esperado</span><strong>' + dinero(efEsperado) + '</strong></div>'
             + '  <div class="receipt-line"><span>Efectivo contado</span><strong>' + dinero(efContado) + '</strong></div>'
             + '</div>'
-            + '<button class="btn primary full" type="button" onclick="window.print()">IMPRIMIR CORTE 80 mm</button>'
+            + '<button class="btn primary full" type="button" onclick="window.print()">IMPRIMIR CORTE</button>'
             + '<button class="btn secondary full" type="button" onclick="cerrarModal()">LISTO (NUEVO TURNO)</button>'
             + '</div>');
     mostrarAvisoExito('Corte de caja cerrado correctamente');

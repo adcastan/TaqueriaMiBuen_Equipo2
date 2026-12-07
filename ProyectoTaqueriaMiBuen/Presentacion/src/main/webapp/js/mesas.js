@@ -48,7 +48,7 @@ function detectarAlertasParrilla(mesas, otros) {
         if (estadoCocinaMesas !== null) {
             const prev = estadoCocinaMesas[m.idMesa];
             if (prev && prev.pendientes > 0 && info.pendientes === 0 && info.total > 0 && m.estado !== 'DISPONIBLE') {
-                alertas.push('🔔 ¡Mesa ' + m.numero + ' LISTA en parrilla!');
+                alertas.push('¡Mesa ' + m.numero + ' LISTA en parrilla!');
             }
         }
     }
@@ -61,7 +61,7 @@ function detectarAlertasParrilla(mesas, otros) {
         if (estadoCocinaOtros !== null) {
             const prev = estadoCocinaOtros[p.idPedido];
             if (prev && prev.pendientes > 0 && info.pendientes === 0 && info.total > 0) {
-                alertas.push('🔔 ¡' + etiquetaDestinoAlerta(p) + ' LISTO!');
+                alertas.push('¡' + etiquetaDestinoAlerta(p) + ' LISTO!');
             }
         }
     }
@@ -147,7 +147,7 @@ function actualizarLeyendaMesas(mesas) {
 function badgeParrillaHtml(item) {
     const info = infoParrilla(item);
     if (info.total > 0 && info.pendientes === 0) {
-        return '<span class="badge-parrilla-listo">✓ LISTO EN PARRILLA</span>';
+        return '<span class="badge-parrilla-listo">LISTO EN PARRILLA</span>';
     }
     if (info.pendientes > 0) {
         return '<span class="badge-parrilla-pendiente">En parrilla (' + info.pendientes + ')</span>';

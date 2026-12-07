@@ -65,7 +65,7 @@ function dibujarFiltros() {
     }
     const pillAgotados = agotados > 0
             ? '<button type="button" class="pill red pill-clickable' + (soloAgotados ? ' active' : '') + '" onclick="alternarSoloAgotados()" title="Toca para ver solo los productos agotados">'
-              + (soloAgotados ? '✓ Solo agotados (' + agotados + ')' : agotados + (agotados === 1 ? ' agotado · Ver' : ' agotados · Ver'))
+              + (soloAgotados ? 'Solo agotados (' + agotados + ')' : agotados + (agotados === 1 ? ' agotado · Ver' : ' agotados · Ver'))
               + '</button>'
             : '';
     const pillExtras = catalogoExtras.length > 0
@@ -315,7 +315,7 @@ function dibujarExtrasModal() {
         const on = extrasElegidos.has(e.idExtra);
         const etiquetaPrecio = Number(e.precio) > 0 ? ' (+' + dinero(e.precio) + ')' : ' (Sin costo)';
         return '<button class="chip' + (on ? ' on' : '') + '" type="button" onclick="alternarExtra(' + e.idExtra + ')">'
-                + (on ? '✓ ' : '') + escapar(e.nombre) + etiquetaPrecio + '</button>';
+                + escapar(e.nombre) + etiquetaPrecio + '</button>';
     }).join('');
 }
 

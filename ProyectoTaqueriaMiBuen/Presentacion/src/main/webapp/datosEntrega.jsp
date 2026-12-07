@@ -79,7 +79,7 @@ Si los datos son válidos se guardan en el navegador (sessionStorage) y se pasa 
                         <label>Quién lo lleva *</label>
                         <div class="custom-options">
                             <button type="button" class="custom-option" data-repartidor="PROPIO" onclick="elegirRepartidor('PROPIO')">EMPLEADO</button>
-                            <button type="button" class="custom-option" data-repartidor="EXTERNO" onclick="elegirRepartidor('EXTERNO')">EXTERNO (DIDI, UBER)</button>
+                            <button type="button" class="custom-option" data-repartidor="EXTERNO" onclick="elegirRepartidor('EXTERNO')">OTRO</button>
                         </div>
                     </div>
                     <div class="field">

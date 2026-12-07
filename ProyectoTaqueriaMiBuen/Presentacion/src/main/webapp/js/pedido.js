@@ -219,9 +219,9 @@ async function refrescarPedido() {
             if (avanzoCocina && actualizado.estado !== 'CANCELADO') {
                 tocarCampanaNotificacion();
                 if (infoNueva.pendientes === 0 && infoNueva.total > 0) {
-                    mostrarAvisoExito('🔔 ¡Tu pedido ya está LISTO en parrilla!', 7000);
+                    mostrarAvisoExito('¡Tu pedido ya está LISTO en parrilla!', 7000);
                 } else {
-                    mostrarAvisoExito('🔔 ¡Platillos listos en parrilla!', 6000);
+                    mostrarAvisoExito('¡Platillos listos en parrilla!', 6000);
                 }
             }
         }
@@ -835,7 +835,7 @@ function dibujarTicket() {
         if (pedidoActual.estado === 'ABIERTO') {
             const infoP = resumenParrillaPedido(pedidoActual);
             if (infoP.total > 0 && infoP.pendientes === 0) {
-                textoEstadoTicket = 'Abierto · ✓ Listo en parrilla';
+                textoEstadoTicket = 'Abierto · Listo en parrilla';
             } else if (infoP.pendientes > 0) {
                 textoEstadoTicket = 'Abierto · ' + infoP.pendientes + ' en parrilla';
             } else {
@@ -914,7 +914,7 @@ function dibujarAcciones() {
     }
     if (pedidoActual && (pedidoActual.estado === 'ABIERTO' || pedidoActual.estado === 'POR_COBRAR')
             && Number(pedidoActual.pendientesCocina || 0) > 0) {
-        html += '<button class="btn secondary full btn-recoger-parrilla" id="btnRecogerParrilla" type="button" onclick="marcarRecogidoDeParrilla(this)">✓ YA LO RECOGÍ (QUITAR DE PARRILLA)</button>';
+        html += '<button class="btn secondary full btn-recoger-parrilla" id="btnRecogerParrilla" type="button" onclick="marcarRecogidoDeParrilla(this)">YA LO RECOGÍ (QUITAR DE PARRILLA)</button>';
     }
     if (pedidoActual && pedidoActual.estado === 'ABIERTO') {
         // Ambar porque la mesa se pone ambar al pedir la cuenta
@@ -1104,12 +1104,12 @@ async function marcarRecogidoDeParrilla(btn) {
         ultimaFirmaPedido = JSON.stringify(pedidoActual);
         sincronizarEstadoCocinaPrevio(pedidoActual);
         dibujarTicket();
-        mostrarAvisoExito('✓ Comanda recogida y quitada de parrilla');
+        mostrarAvisoExito('Comanda recogida y quitada de parrilla');
     } catch (e) {
         mostrarAviso(e.message, true);
         if (btn) {
             btn.disabled = false;
-            btn.textContent = '✓ YA LO RECOGÍ (QUITAR DE PARRILLA)';
+            btn.textContent = 'YA LO RECOGÍ (QUITAR DE PARRILLA)';
         }
     } finally {
         mutandoDetalle = false;

@@ -168,7 +168,7 @@ function dibujarReporte() {
             ? '<div class="aviso-reporte aviso-reporte-flex">'
               + '<span>Hay ' + textoPedidos(r.pedidosSinCobrar) + ' sin cobrar' + textoMontoSinCobrar
               + ' en este periodo; todavía no entran en el total.</span>'
-              + '<a class="aviso-reporte-link" href="cobro.jsp">Ir a cobro →</a>'
+              + '<a class="aviso-reporte-link" href="cobro.jsp">Ir a cobro</a>'
               + '</div>'
             : '';
 
@@ -329,14 +329,14 @@ function bloquePeriodosHtml(r) {
                     + 'title="' + escapar(p.etiqueta) + ': ' + dinero(p.total) + ' (' + textoPedidos(p.pedidos) + ')">'
                     + '<span class="monto">' + dineroCorto(p.total) + '</span>'
                     + '<div class="barras">' + barras + '</div>'
-                    + '<span class="etiqueta-col">' + escapar(p.etiqueta) + (esMejor ? ' ★' : '') + '</span>'
+                    + '<span class="etiqueta-col">' + escapar(p.etiqueta) + (esMejor ? '' : '') + '</span>'
                     + '</button>';
         }).join('');
         const leyenda = comparar
                 ? '<span class="cuadro anterior"></span> Periodo anterior &nbsp; <span class="cuadro"></span> Actual · '
                 : '';
         cuerpo = '<div class="grafica-scroll"><div class="grafica">' + columnas + '</div></div>'
-                + '<small class="leyenda">' + leyenda + 'Toca cualquier barra para ver sus pedidos (★ = mejor).</small>';
+                + '<small class="leyenda">' + leyenda + 'Toca cualquier barra para ver sus pedidos.</small>';
     }
 
     return '<section class="card grafica-reporte">'
@@ -359,8 +359,8 @@ function cambioPedidos(actual, anterior, vsTexto) {
 }
 
 function flecha(diff) {
-    if (diff > 0) return '<small class="sube">▲ ';
-    if (diff < 0) return '<small class="baja">▼ ';
+    if (diff > 0) return '<small class="sube">+ ';
+    if (diff < 0) return '<small class="baja">- ';
     return '<small>= ';
 }
 
