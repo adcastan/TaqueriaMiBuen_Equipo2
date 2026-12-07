@@ -2,4 +2,4 @@
 <!--
     Configuracion de Tomcat para esta aplicacion. El context path lo define el nombre del WAR (/TaqueriaMiBuen).
 -->
-<Context/>
+<Context path="/TaqueriaMiBuen"/>
